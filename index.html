@@ -581,18 +581,81 @@
     <main class="painel-analitico" id="painel-analitico" hidden>
       <section
         class="container painel-analitico__conteudo"
+        id="ficha-de-analise-exportavel"
+        data-ficha-de-analise-exportavel
         aria-labelledby="titulo-do-painel"
       >
-        <header class="cabecalho-do-painel">
+        <header
+          class="cabecalho-do-painel"
+          data-conteudo-da-ficha="perfil-do-atleta"
+        >
           <div class="cabecalho-do-painel__barra">
             <p class="sobretitulo">Ficha de Análise</p>
-            <button
-              class="acao-secundaria"
-              id="iniciar-nova-analise"
-              type="button"
-            >
-              Nova análise
-            </button>
+            <div class="cabecalho-do-painel__acoes">
+              <div
+                class="menu-de-exportacao"
+                id="menu-de-exportacao"
+                data-aberto="false"
+                data-excluir-da-ficha-exportada
+              >
+                <button
+                  class="botao-de-exportacao"
+                  id="alternar-menu-de-exportacao"
+                  type="button"
+                  aria-controls="opcoes-de-exportacao"
+                  aria-expanded="false"
+                  aria-haspopup="menu"
+                >
+                  <span class="acao-do-passo__icone" aria-hidden="true">
+                    <svg
+                      class="acao-do-passo__icone-padrao"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M12 3v12m0 0 5-5m-5 5-5-5M5 20h14"></path>
+                    </svg>
+                  </span>
+                  <span>Exportação</span>
+                </button>
+                <div
+                  class="menu-de-exportacao__opcoes"
+                  id="opcoes-de-exportacao"
+                  role="menu"
+                  aria-hidden="true"
+                  aria-label="Formatos para baixar"
+                >
+                  <button
+                    class="menu-de-exportacao__opcao"
+                    id="baixar-ficha-como-pdf"
+                    type="button"
+                    role="menuitem"
+                  >
+                    Baixar PDF
+                  </button>
+                  <button
+                    class="menu-de-exportacao__opcao"
+                    id="baixar-ficha-como-jpeg"
+                    type="button"
+                    role="menuitem"
+                  >
+                    Baixar JPEG
+                  </button>
+                </div>
+                <p
+                  class="estado-da-exportacao"
+                  id="estado-da-exportacao"
+                  aria-atomic="true"
+                  aria-live="polite"
+                ></p>
+              </div>
+              <button
+                class="acao-secundaria"
+                id="iniciar-nova-analise"
+                type="button"
+                data-excluir-da-ficha-exportada
+              >
+                Nova análise
+              </button>
+            </div>
           </div>
           <div class="perfil-do-painel">
             <img
@@ -610,6 +673,7 @@
 
         <div
           class="grade-de-kpis"
+          data-conteudo-da-ficha="indicadores-da-estimativa"
           role="list"
           aria-label="Indicadores da estimativa"
         >
@@ -629,6 +693,7 @@
 
         <article
           class="cartao-do-painel ficha-da-meta"
+          data-conteudo-da-ficha="meta-da-proxima-corrida"
           aria-labelledby="titulo-da-ficha-da-meta"
         >
           <div class="cartao-do-painel__cabecalho">
@@ -661,6 +726,7 @@
 
         <article
           class="cartao-do-painel historico-de-ritmo"
+          data-conteudo-da-ficha="historico-de-ritmo"
           aria-labelledby="titulo-do-historico"
         >
           <div class="cartao-do-painel__cabecalho">
@@ -677,6 +743,7 @@
 
         <article
           class="cartao-do-painel decisao-da-estimativa"
+          data-excluir-da-ficha-exportada
           aria-labelledby="titulo-da-decisao"
         >
           <div class="cartao-do-painel__cabecalho">
@@ -724,6 +791,7 @@
             </div>
           </dl>
         </article>
+
       </section>
     </main>
 
@@ -780,6 +848,8 @@
 
     <script src="assets/vendor/sheetjs/xlsx.full.min.js"></script>
     <script src="assets/vendor/chartjs/chart.umd.min.js"></script>
+    <script src="assets/vendor/html2canvas/html2canvas.min.js"></script>
+    <script src="assets/vendor/jspdf/jspdf.umd.min.js"></script>
     <script type="module" src="js/tk01.js"></script>
   </body>
 </html>

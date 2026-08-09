@@ -39,6 +39,112 @@
   margin: 0;
 }
 
+.cabecalho-do-painel__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+}
+
+.menu-de-exportacao {
+  position: relative;
+}
+
+.botao-de-exportacao {
+  display: inline-flex;
+  min-height: var(--controle-md);
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  padding-inline: var(--espaco-2);
+  border: 0;
+  border-radius: var(--raio-medio);
+  background: transparent;
+  color: var(--cor-texto-secundario);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.botao-de-exportacao:hover,
+.botao-de-exportacao[aria-expanded="true"] {
+  border-color: transparent;
+  background: var(--cor-accent-soft);
+  color: var(--cor-texto-primario);
+}
+
+.botao-de-exportacao:disabled {
+  background: transparent;
+  color: var(--cor-divider);
+  cursor: wait;
+}
+
+.menu-de-exportacao__opcoes {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--espaco-2));
+  right: 0;
+  display: grid;
+  min-width: calc(var(--espaco-10) + var(--espaco-6));
+  gap: var(--espaco-1);
+  padding: var(--espaco-2);
+  border: 1px solid var(--cor-divider);
+  border-radius: var(--raio-grande);
+  background: var(--cor-surface);
+  box-shadow: var(--sombra-card);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(calc(var(--espaco-1) * -1));
+  pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    visibility 160ms ease;
+}
+
+.menu-de-exportacao[data-aberto="true"] .menu-de-exportacao__opcoes {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.menu-de-exportacao__opcao {
+  width: 100%;
+  min-height: var(--controle-md);
+  padding-inline: var(--espaco-3);
+  border: 0;
+  border-radius: var(--raio-medio);
+  background: transparent;
+  color: var(--cor-texto-primario);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.menu-de-exportacao__opcao:hover {
+  border-color: transparent;
+  background: var(--cor-accent-soft);
+  color: var(--cor-texto-primario);
+}
+
+.menu-de-exportacao__opcao:disabled {
+  background: transparent;
+  color: var(--cor-divider);
+  cursor: wait;
+}
+
+.estado-da-exportacao {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .perfil-do-painel {
   display: grid;
   width: fit-content;

@@ -27,9 +27,20 @@ import {
   validarFotoDePerfil,
   validarPlanilhaDeTempos,
 } from "./validacao-de-arquivos.js";
+import {
+  SELETOR_DA_FICHA_DE_ANALISE_EXPORTAVEL,
+  validarFichaDeAnaliseExportavel,
+} from "./ficha-de-analise-exportavel.js";
+import {
+  exportarFichaComoJpeg,
+  exportarFichaComoPdf,
+} from "./exportacao-da-ficha-de-analise.js";
 
 const telaDeEntrada = document.querySelector("#tela-de-entrada");
 const painelAnalitico = document.querySelector("#painel-analitico");
+const fichaDeAnaliseExportavel = document.querySelector(
+  SELETOR_DA_FICHA_DE_ANALISE_EXPORTAVEL,
+);
 const formulario = document.querySelector("#formulario-perfil-de-analise");
 const nomeOuApelido = document.querySelector("#nome-ou-apelido");
 const fotoDePerfil = document.querySelector("#foto-de-perfil");
@@ -137,6 +148,16 @@ const fichaMetaLocal = document.querySelector("#ficha-meta-local");
 const fichaMetaData = document.querySelector("#ficha-meta-data");
 const fichaMetaHorario = document.querySelector("#ficha-meta-horario");
 const fichaMetaDistancia = document.querySelector("#ficha-meta-distancia");
+const baixarFichaComoJpeg = document.querySelector(
+  "#baixar-ficha-como-jpeg",
+);
+const baixarFichaComoPdf = document.querySelector("#baixar-ficha-como-pdf");
+const menuDeExportacao = document.querySelector("#menu-de-exportacao");
+const alternarMenuDeExportacao = document.querySelector(
+  "#alternar-menu-de-exportacao",
+);
+const opcoesDeExportacao = document.querySelector("#opcoes-de-exportacao");
+const estadoDaExportacao = document.querySelector("#estado-da-exportacao");
 
 let temporizadorDoToast;
 let temporizadorDoEnvioDaPlanilha;
@@ -685,6 +706,8 @@ function exibirPainelAnalitico(corridasExtraidas, metaDaProximaCorrida) {
     estimativa,
     metaDaProximaCorridaAtual,
   );
+  validarFichaDeAnaliseExportavel(fichaDeAnaliseExportavel);
+  definirExportacaoEmAndamento(false);
   document.title = "Painel analítico | Profile Analytics";
   window.scrollTo({ behavior: "smooth", top: 0 });
 }
@@ -699,6 +722,55 @@ function exibirTelaDeEntrada({ moverFoco = false } = {}) {
 
   if (moverFoco) {
     nomeOuApelido.focus();
+  }
+}
+
+function definirExportacaoEmAndamento(emAndamento, mensagem = "") {
+  baixarFichaComoJpeg.disabled = emAndamento;
+  baixarFichaComoPdf.disabled = emAndamento;
+  alternarMenuDeExportacao.disabled = emAndamento;
+  baixarFichaComoJpeg.setAttribute("aria-busy", String(emAndamento));
+  baixarFichaComoPdf.setAttribute("aria-busy", String(emAndamento));
+  alternarMenuDeExportacao.setAttribute("aria-busy", String(emAndamento));
+  estadoDaExportacao.textContent = mensagem;
+}
+
+function definirMenuDeExportacaoAberto(aberto, { devolverFoco = false } = {}) {
+  menuDeExportacao.dataset.aberto = String(aberto);
+  alternarMenuDeExportacao.setAttribute("aria-expanded", String(aberto));
+  opcoesDeExportacao.setAttribute("aria-hidden", String(!aberto));
+
+  if (aberto) {
+    baixarFichaComoPdf.focus();
+  } else if (devolverFoco) {
+    alternarMenuDeExportacao.focus();
+  }
+}
+
+async function executarExportacaoDaFicha({ acao, mensagem, sucesso }) {
+  definirExportacaoEmAndamento(true, mensagem);
+
+  try {
+    const resultado = await acao();
+    const confirmacao = `${sucesso} ${resultado.nomeDoArquivo}`;
+
+    estadoDaExportacao.textContent = confirmacao;
+    mostrarToast(confirmacao);
+  } catch (erro) {
+    const mensagemDeErro =
+      erro instanceof Error
+        ? erro.message
+        : "Não foi possível exportar a Ficha de Análise.";
+
+    estadoDaExportacao.textContent = mensagemDeErro;
+    mostrarToast(mensagemDeErro, "alert");
+  } finally {
+    baixarFichaComoJpeg.disabled = false;
+    baixarFichaComoPdf.disabled = false;
+    alternarMenuDeExportacao.disabled = false;
+    baixarFichaComoJpeg.setAttribute("aria-busy", "false");
+    baixarFichaComoPdf.setAttribute("aria-busy", "false");
+    alternarMenuDeExportacao.setAttribute("aria-busy", "false");
   }
 }
 
@@ -860,6 +932,49 @@ formularioMetaDaProximaCorrida.addEventListener("input", (evento) => {
 
 iniciarNovaAnalise.addEventListener("click", () => {
   exibirTelaDeEntrada({ moverFoco: true });
+});
+
+baixarFichaComoJpeg.addEventListener("click", () => {
+  definirMenuDeExportacaoAberto(false, { devolverFoco: true });
+  executarExportacaoDaFicha({
+    acao: () =>
+      exportarFichaComoJpeg({ nomeDoAtleta: nomeOuApelido.value.trim() }),
+    mensagem: "Preparando sua Ficha em JPEG...",
+    sucesso: "JPEG baixado:",
+  });
+});
+
+baixarFichaComoPdf.addEventListener("click", () => {
+  definirMenuDeExportacaoAberto(false, { devolverFoco: true });
+  executarExportacaoDaFicha({
+    acao: () =>
+      exportarFichaComoPdf({ nomeDoAtleta: nomeOuApelido.value.trim() }),
+    mensagem: "Preparando sua Ficha em PDF...",
+    sucesso: "PDF baixado:",
+  });
+});
+
+alternarMenuDeExportacao.addEventListener("click", () => {
+  const menuEstaAberto = menuDeExportacao.dataset.aberto === "true";
+  definirMenuDeExportacaoAberto(!menuEstaAberto);
+});
+
+document.addEventListener("click", (evento) => {
+  if (
+    menuDeExportacao.dataset.aberto === "true" &&
+    !menuDeExportacao.contains(evento.target)
+  ) {
+    definirMenuDeExportacaoAberto(false);
+  }
+});
+
+document.addEventListener("keydown", (evento) => {
+  if (
+    evento.key === "Escape" &&
+    menuDeExportacao.dataset.aberto === "true"
+  ) {
+    definirMenuDeExportacaoAberto(false, { devolverFoco: true });
+  }
 });
 
 formulario.addEventListener("submit", async (evento) => {

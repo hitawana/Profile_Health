@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   CAMPOS_DA_PLANILHA_DE_TEMPOS,
+  obterDataAtualIso,
   validarValorDaColuna,
 } from "../js/campos-da-planilha-de-tempos.js";
 
@@ -43,6 +44,21 @@ test("valida Data da Corrida conforme o intervalo do template", () => {
   assert.match(validarValorDaColuna(campo, "2100-01-01"), /2099/);
 });
 
+test("limita o preenchimento manual da Data da Corrida à data atual", () => {
+  const campo = camposPorNome.get("Data da Corrida");
+  const dataMaxima = "2026-08-08";
+
+  assert.equal(
+    validarValorDaColuna(campo, "2026-08-08", { dataMaxima }),
+    "",
+  );
+  assert.match(
+    validarValorDaColuna(campo, "2026-08-09", { dataMaxima }),
+    /não pode ser futura/,
+  );
+  assert.equal(obterDataAtualIso(new Date(2026, 7, 8)), dataMaxima);
+});
+
 test("aceita Distância decimal positiva", () => {
   const campo = camposPorNome.get("Distância (km)");
 
@@ -50,6 +66,9 @@ test("aceita Distância decimal positiva", () => {
   assert.match(validarValorDaColuna(campo, "0"), /maior que 0/);
   assert.match(validarValorDaColuna(campo, "-1"), /maior que 0/);
   assert.match(validarValorDaColuna(campo, "distância"), /número válido/);
+  assert.match(validarValorDaColuna(campo, "12km"), /número válido/);
+  assert.match(validarValorDaColuna(campo, "0x10"), /número válido/);
+  assert.match(validarValorDaColuna(campo, "1e2"), /número válido/);
 });
 
 test("exige horas inteiras e não negativas", () => {

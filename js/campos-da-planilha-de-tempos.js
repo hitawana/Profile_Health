@@ -87,7 +87,19 @@ function dataEhValida(valor) {
   );
 }
 
-export function validarValorDaColuna(campo, valor) {
+export function obterDataAtualIso(dataAtual = new Date()) {
+  const ano = dataAtual.getFullYear();
+  const mes = String(dataAtual.getMonth() + 1).padStart(2, "0");
+  const dia = String(dataAtual.getDate()).padStart(2, "0");
+
+  return `${ano}-${mes}-${dia}`;
+}
+
+export function validarValorDaColuna(
+  campo,
+  valor,
+  { dataMaxima = campo.maximo } = {},
+) {
   if (estaVazio(valor)) {
     return campo.obrigatorio ? `Preencha o campo ${campo.nome}.` : "";
   }
@@ -97,7 +109,15 @@ export function validarValorDaColuna(campo, valor) {
       return `Informe uma ${campo.nome} válida.`;
     }
 
-    if (valor < campo.minimo || valor > campo.maximo) {
+    if (valor < campo.minimo) {
+      return `${campo.nome} deve estar entre 01/01/2000 e 31/12/2099.`;
+    }
+
+    if (valor > dataMaxima) {
+      if (dataMaxima !== campo.maximo) {
+        return `${campo.nome} não pode ser futura.`;
+      }
+
       return `${campo.nome} deve estar entre 01/01/2000 e 31/12/2099.`;
     }
 
@@ -108,7 +128,16 @@ export function validarValorDaColuna(campo, valor) {
     return "";
   }
 
-  const numero = Number(valor);
+  const valorNormalizado = String(valor).trim().replace(",", ".");
+  const formatoDecimalValido = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(
+    valorNormalizado,
+  );
+
+  if (!formatoDecimalValido) {
+    return `${campo.nome} deve ser um número válido.`;
+  }
+
+  const numero = Number(valorNormalizado);
 
   if (!Number.isFinite(numero)) {
     return `${campo.nome} deve ser um número válido.`;

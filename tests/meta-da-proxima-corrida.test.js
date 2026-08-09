@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -10,6 +11,8 @@ import {
 const camposPorChave = new Map(
   CAMPOS_DA_META_DA_PROXIMA_CORRIDA.map((campo) => [campo.chave, campo]),
 );
+
+const raizDoProjeto = new URL("../", import.meta.url);
 
 test("preserva os cinco Campos da Meta na linguagem definida", () => {
   assert.deepEqual(
@@ -118,5 +121,74 @@ test("cria a Meta apenas com a Distância e preserva os opcionais vazios", () =>
       local: "",
       nomeDaCorrida: "",
     },
+  );
+});
+
+test("usa o seletor de roda compartilhado com duas colunas no Horário da Largada", async () => {
+  const [html, javascript, css] = await Promise.all([
+    readFile(new URL("index.html", raizDoProjeto), "utf8"),
+    readFile(new URL("js/tk01.js", raizDoProjeto), "utf8"),
+    readFile(new URL("styles/tk01.css", raizDoProjeto), "utf8"),
+  ]);
+
+  assert.match(
+    html,
+    /<button\s+id="meta-horario-da-largada"[\s\S]*?data-campo-da-meta="horarioDaLargada"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /<input\s+id="meta-horario-da-largada"[\s\S]*?type="time"/,
+  );
+  assert.match(javascript, /function criarSeletorDeTempo\(/);
+  assert.match(javascript, /function configurarSeletorDoHorarioDaLargada\(/);
+  assert.match(
+    javascript,
+    /colunasDoSeletor:\s*\[\s*\{ maximo: 23, nome: "Horas" \},\s*\{ maximo: 59, nome: "Minutos" \},\s*\]/,
+  );
+  assert.match(css, /\.seletor-de-tempo--duas-colunas\s*\{[\s\S]*?--quantidade-colunas-tempo:\s*2;/);
+  assert.match(
+    css,
+    /\.seletor-de-tempo__gatilho\s*\{[\s\S]*?color:\s*var\(--cor-texto-secundario\);/,
+  );
+  assert.match(
+    css,
+    /\.seletor-de-tempo__gatilho\s*\{[\s\S]*?font-size:\s*0\.75rem;[\s\S]*?text-align:\s*center;/,
+  );
+  assert.match(
+    css,
+    /\.grupo-de-campo > label,[\s\S]*?color:\s*var\(--cor-texto-secundario\);[\s\S]*?font-size:\s*0\.75rem;[\s\S]*?font-weight:\s*600;/,
+  );
+  assert.match(
+    css,
+    /\.corrida-manual input\s*\{[\s\S]*?border-radius:\s*var\(--raio-medio\);/,
+  );
+  assert.match(
+    css,
+    /\.seletor-de-tempo__gatilho\s*\{[\s\S]*?border-radius:\s*var\(--raio-medio\);/,
+  );
+});
+
+test("preserva empilhamento e área de toque no formulário móvel", async () => {
+  const [css, tokens] = await Promise.all([
+    readFile(new URL("styles/tk01.css", raizDoProjeto), "utf8"),
+    readFile(new URL("styles/tokens.css", raizDoProjeto), "utf8"),
+  ]);
+
+  assert.match(tokens, /--controle-md:\s*44px;/);
+  assert.match(
+    css,
+    /\.corrida-manual input\s*\{[\s\S]*?min-height:\s*var\(--controle-md\);/,
+  );
+  assert.match(
+    css,
+    /\.seletor-de-tempo__gatilho\s*\{[\s\S]*?min-height:\s*var\(--controle-md\);/,
+  );
+  assert.match(
+    css,
+    /\.meta-da-proxima-corrida__campos\s*\{\s*display:\s*grid;\s*gap:/,
+  );
+  assert.match(
+    css,
+    /@media \(min-width: 480px\)[\s\S]*?\.meta-da-proxima-corrida__campos\s*\{\s*grid-template-columns:\s*repeat\(2,/,
   );
 });

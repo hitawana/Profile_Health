@@ -1,7 +1,18 @@
 import {
   CAMPOS_DA_PLANILHA_DE_TEMPOS,
+  obterDataAtualIso,
   validarValorDaColuna,
 } from "./campos-da-planilha-de-tempos.js";
+import {
+  CAMPO_TEMPO_DA_CORRIDA,
+  HORAS_MAXIMAS_DO_SELETOR,
+  OPCOES_VISIVEIS_DO_SELETOR,
+  calcularProximoValorPeloTeclado,
+  calcularValorSelecionadoPelaRolagem,
+  converterTempoDaCorridaParaColunasDaPlanilha,
+  criarSequenciaVisualDoSeletorDeTempo,
+  validarTempoDaCorrida,
+} from "./tempo-da-corrida.js";
 import {
   extrairCorridasDaPlanilha,
   extrairCorridasDoPreenchimentoManual,
@@ -100,9 +111,8 @@ const adicionarCorrida = document.querySelector("#adicionar-corrida");
 const formularioMetaDaProximaCorrida = document.querySelector(
   ".meta-da-proxima-corrida",
 );
-const camposDaMetaDaProximaCorrida = document.querySelectorAll(
-  "input[data-campo-da-meta]",
-);
+const obterCamposDaMetaDaProximaCorrida = () =>
+  formularioMetaDaProximaCorrida.querySelectorAll("[data-campo-da-meta]");
 const estadoPreenchimentoManual = document.querySelector(
   "#estado-preenchimento-manual",
 );
@@ -190,6 +200,23 @@ const camposDaPlanilhaPorNome = new Map(
   CAMPOS_DA_PLANILHA_DE_TEMPOS.map((campo) => [campo.nome, campo]),
 );
 
+const CAMPOS_DIRETOS_DO_PREENCHIMENTO_MANUAL =
+  CAMPOS_DA_PLANILHA_DE_TEMPOS.filter(({ coluna }) =>
+    ["A", "B", "C"].includes(coluna),
+  );
+
+const ORDEM_DOS_CAMPOS_DO_PREENCHIMENTO_MANUAL = Object.freeze([
+  "B",
+  "C",
+  "A",
+]);
+const CAMPOS_DO_PREENCHIMENTO_MANUAL_PARA_EXIBICAO =
+  ORDEM_DOS_CAMPOS_DO_PREENCHIMENTO_MANUAL.map((coluna) =>
+    CAMPOS_DIRETOS_DO_PREENCHIMENTO_MANUAL.find(
+      (campo) => campo.coluna === coluna,
+    ),
+  );
+
 const camposDaMetaPorChave = new Map(
   CAMPOS_DA_META_DA_PROXIMA_CORRIDA.map((campo) => [campo.chave, campo]),
 );
@@ -222,7 +249,7 @@ function criarCampoDaCorrida(campo, numeroDaCorrida) {
   const identificador = `${campo.identificador}-corrida-${numeroDaCorrida}`;
   const identificadorDoErro = `erro-${identificador}`;
 
-  grupo.className = "grupo-de-campo";
+  grupo.className = `grupo-de-campo grupo-de-campo--${campo.identificador}`;
   rotulo.htmlFor = identificador;
   rotulo.textContent = campo.nome;
 
@@ -233,6 +260,18 @@ function criarCampoDaCorrida(campo, numeroDaCorrida) {
   entrada.dataset.colunaDaPlanilha = campo.nome;
   entrada.setAttribute("aria-describedby", identificadorDoErro);
   aplicarRestricoesDaColuna(entrada, campo);
+
+  if (campo.nome === "Data da Corrida") {
+    entrada.max = obterDataAtualIso();
+  }
+
+  if (campo.identificador === "nome-da-corrida-opcional") {
+    entrada.placeholder = "Corrida de domingo";
+  }
+
+  if (campo.identificador === "distancia-km") {
+    entrada.placeholder = "5";
+  }
 
   if (campo.tipo === "number") {
     entrada.inputMode = campo.numeroInteiro ? "numeric" : "decimal";
@@ -248,6 +287,454 @@ function criarCampoDaCorrida(campo, numeroDaCorrida) {
   return grupo;
 }
 
+function fecharSeletorDeTempo(seletorDeTempo, { devolverFoco = false } = {}) {
+  const gatilho = seletorDeTempo.querySelector(".seletor-de-tempo__gatilho");
+  const painel = seletorDeTempo.querySelector(".seletor-de-tempo__painel");
+
+  seletorDeTempo.dataset.aberto = "false";
+  gatilho.setAttribute("aria-expanded", "false");
+  painel.hidden = true;
+
+  if (devolverFoco) {
+    gatilho.focus();
+  }
+}
+
+function fecharOutrosSeletoresDeTempo(seletorMantido) {
+  for (const seletorDeTempo of document.querySelectorAll(
+    '.seletor-de-tempo[data-aberto="true"]',
+  )) {
+    if (seletorDeTempo !== seletorMantido) {
+      fecharSeletorDeTempo(seletorDeTempo);
+    }
+  }
+}
+
+function criarSeletorDeTempo({
+  aoAplicar,
+  colunasDoSeletor,
+  descricaoDoCampo,
+  gatilho = document.createElement("button"),
+  identificador,
+  identificadorDoErro,
+  textoDoGatilho,
+  valorInicialInvalido = false,
+}) {
+  const seletorDeTempo = document.createElement("div");
+  const painel = document.createElement("div");
+  const cabecalhoDasColunas = document.createElement("div");
+  const janelaDoSeletor = document.createElement("div");
+  const faixaDeSelecao = document.createElement("div");
+  const colunas = document.createElement("div");
+  const aplicarTempo = document.createElement("button");
+  const identificadorDoPainel = `painel-${identificador}`;
+
+  function criarColunaDoTempo(nome, valorMaximo) {
+    const coluna = document.createElement("div");
+    const titulo = document.createElement("span");
+    const lista = document.createElement("div");
+    const opcoesPrincipais = [];
+    const opcoesVisuais = [];
+    let quadroDeAtualizacao;
+    let temporizadorDoEncaixe;
+
+    function obterAlturaDaOpcao() {
+      const opcao = lista.querySelector("[role='option']");
+      const alturaRenderizada = opcao?.getBoundingClientRect().height;
+
+      if (alturaRenderizada) {
+        return alturaRenderizada;
+      }
+
+      const alturaDaJanela = lista.getBoundingClientRect().height;
+
+      return alturaDaJanela / OPCOES_VISIVEIS_DO_SELETOR;
+    }
+
+    function selecionarValor(
+      valorSelecionado,
+      { moverFoco = false, rolar = false, comportamento = "auto" } = {},
+    ) {
+      const opcaoSelecionada = opcoesPrincipais[valorSelecionado];
+      const indiceVisualSelecionado = Number(
+        opcaoSelecionada.dataset.indiceVisual,
+      );
+
+      for (const opcao of lista.querySelectorAll("[role='option']")) {
+        const selecionada = opcao === opcaoSelecionada;
+
+        opcao.setAttribute("aria-selected", String(selecionada));
+      }
+
+      for (const opcao of opcoesVisuais) {
+        const distanciaDaSelecao = Math.abs(
+          Number(opcao.dataset.indiceVisual) - indiceVisualSelecionado,
+        );
+
+        opcao.classList.toggle(
+          "seletor-de-tempo__opcao--adjacente",
+          distanciaDaSelecao === 1,
+        );
+        opcao.classList.toggle(
+          "seletor-de-tempo__opcao--distante",
+          distanciaDaSelecao >= 2,
+        );
+      }
+
+      lista.dataset.valorSelecionado = String(valorSelecionado);
+      lista.setAttribute("aria-activedescendant", opcaoSelecionada.id);
+      aplicarTempo.disabled =
+        valorInicialInvalido &&
+        colunasDoTempo.every(
+          ({ lista: listaDaColuna }) =>
+            Number(listaDaColuna.dataset.valorSelecionado) === 0,
+        );
+
+      if (rolar) {
+        const destinoDaRolagem = valorSelecionado * obterAlturaDaOpcao();
+
+        if (
+          comportamento === "smooth" &&
+          typeof lista.scrollTo === "function"
+        ) {
+          lista.scrollTo({ behavior: comportamento, top: destinoDaRolagem });
+        } else {
+          lista.scrollTop = destinoDaRolagem;
+        }
+      }
+
+      if (moverFoco) {
+        lista.focus({ preventScroll: true });
+      }
+    }
+
+    function atualizarSelecaoPelaRolagem() {
+      const limiteDaLista = lista.getBoundingClientRect();
+      const centroDaLista = limiteDaLista.top + limiteDaLista.height / 2;
+      let opcaoMaisProxima;
+      let menorDistanciaDoCentro = Number.POSITIVE_INFINITY;
+
+      for (const opcao of opcoesVisuais) {
+        const limiteDaOpcao = opcao.getBoundingClientRect();
+        const centroDaOpcao = limiteDaOpcao.top + limiteDaOpcao.height / 2;
+        const distanciaDoCentro = Math.abs(centroDaOpcao - centroDaLista);
+
+        if (distanciaDoCentro < menorDistanciaDoCentro) {
+          opcaoMaisProxima = opcao;
+          menorDistanciaDoCentro = distanciaDoCentro;
+        }
+      }
+
+      const valorSelecionado = opcaoMaisProxima
+        ? Number(opcaoMaisProxima.dataset.valor)
+        : calcularValorSelecionadoPelaRolagem(
+            lista.scrollTop,
+            obterAlturaDaOpcao(),
+            valorMaximo,
+          );
+
+      selecionarValor(valorSelecionado);
+    }
+
+    function concluirRolagemDaRoda() {
+      delete lista.dataset.emRolagem;
+      atualizarSelecaoPelaRolagem();
+      selecionarValor(Number(lista.dataset.valorSelecionado), {
+        rolar: true,
+        comportamento: "smooth",
+      });
+    }
+
+    function rolarColunaPelaRoda(evento) {
+      if (evento.ctrlKey || Math.abs(evento.deltaY) <= Math.abs(evento.deltaX)) {
+        return;
+      }
+
+      evento.preventDefault();
+      lista.dataset.emRolagem = "true";
+
+      const multiplicadorDoDeslocamento =
+        evento.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? obterAlturaDaOpcao()
+          : evento.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? lista.clientHeight
+            : 1;
+
+      lista.scrollTop += evento.deltaY * multiplicadorDoDeslocamento;
+      atualizarSelecaoPelaRolagem();
+
+      window.clearTimeout(temporizadorDoEncaixe);
+      temporizadorDoEncaixe = window.setTimeout(concluirRolagemDaRoda, 120);
+    }
+
+    coluna.className = "seletor-de-tempo__coluna";
+    titulo.className = "seletor-de-tempo__titulo";
+    titulo.textContent = nome;
+    lista.className = "seletor-de-tempo__lista";
+    lista.id = `${identificador}-lista-${nome.toLowerCase()}`;
+    lista.dataset.opcoesVisiveis = String(OPCOES_VISIVEIS_DO_SELETOR);
+    lista.dataset.valorSelecionado = "0";
+    lista.setAttribute("aria-label", nome);
+    lista.setAttribute("role", "listbox");
+    lista.tabIndex = 0;
+    titulo.setAttribute("aria-controls", lista.id);
+    titulo.title = `Role para alterar ${nome.toLowerCase()}`;
+
+    const sequenciaVisual = criarSequenciaVisualDoSeletorDeTempo(valorMaximo);
+    const indiceCentralInicial = Math.floor(OPCOES_VISIVEIS_DO_SELETOR / 2);
+
+    for (const [
+      indiceVisual,
+      { principal, valor },
+    ] of sequenciaVisual.entries()) {
+      const opcao = document.createElement("div");
+      const selecionada = principal && valor === 0;
+      const distanciaDaSelecaoInicial = Math.abs(
+        indiceVisual - indiceCentralInicial,
+      );
+
+      opcao.className = "seletor-de-tempo__opcao";
+      opcao.dataset.indiceVisual = String(indiceVisual);
+      opcao.dataset.valor = String(valor);
+      opcao.textContent = String(valor).padStart(2, "0");
+      opcao.classList.toggle(
+        "seletor-de-tempo__opcao--adjacente",
+        distanciaDaSelecaoInicial === 1,
+      );
+      opcao.classList.toggle(
+        "seletor-de-tempo__opcao--distante",
+        distanciaDaSelecaoInicial >= 2,
+      );
+      opcoesVisuais.push(opcao);
+
+      if (principal) {
+        opcao.id = `${identificador}-${nome.toLowerCase()}-${valor}`;
+        opcao.setAttribute("aria-selected", String(selecionada));
+        opcao.setAttribute("role", "option");
+        opcoesPrincipais.push(opcao);
+      } else {
+        opcao.classList.add("seletor-de-tempo__opcao--continuidade");
+        opcao.setAttribute("aria-hidden", "true");
+      }
+
+      opcao.addEventListener("click", () => {
+        selecionarValor(valor, {
+          moverFoco: true,
+          rolar: true,
+          comportamento: "smooth",
+        });
+      });
+
+      lista.append(opcao);
+    }
+
+    lista.setAttribute("aria-activedescendant", opcoesPrincipais[0].id);
+
+    lista.addEventListener("keydown", (evento) => {
+      const teclasDeNavegacao = ["ArrowDown", "ArrowUp", "Home", "End"];
+
+      if (!teclasDeNavegacao.includes(evento.key)) {
+        return;
+      }
+
+      evento.preventDefault();
+
+      const valorSelecionado = Number(lista.dataset.valorSelecionado);
+      const proximoValor = calcularProximoValorPeloTeclado(
+        valorSelecionado,
+        evento.key,
+        valorMaximo,
+      );
+
+      selecionarValor(proximoValor, {
+        moverFoco: true,
+        rolar: true,
+        comportamento: "smooth",
+      });
+    });
+    lista.addEventListener(
+      "scroll",
+      () => {
+        window.cancelAnimationFrame(quadroDeAtualizacao);
+        quadroDeAtualizacao = window.requestAnimationFrame(
+          atualizarSelecaoPelaRolagem,
+        );
+      },
+      { passive: true },
+    );
+    lista.addEventListener("wheel", rolarColunaPelaRoda, { passive: false });
+    titulo.addEventListener("wheel", rolarColunaPelaRoda, {
+      passive: false,
+    });
+    lista.addEventListener("scrollend", atualizarSelecaoPelaRolagem);
+
+    coluna.append(lista);
+
+    return {
+      alinharSelecao() {
+        selecionarValor(Number(lista.dataset.valorSelecionado), {
+          rolar: true,
+        });
+      },
+      coluna,
+      lista,
+      titulo,
+    };
+  }
+
+  function tempoSelecionado() {
+    return colunasDoTempo
+      .map(({ lista }) =>
+        String(lista.dataset.valorSelecionado).padStart(2, "0"),
+      )
+      .join(":");
+  }
+
+  const colunasDoTempo = colunasDoSeletor.map(({ maximo, nome }) =>
+    criarColunaDoTempo(nome, maximo),
+  );
+
+  seletorDeTempo.className = `seletor-de-tempo${
+    colunasDoTempo.length === 2 ? " seletor-de-tempo--duas-colunas" : ""
+  }`;
+  seletorDeTempo.dataset.aberto = "false";
+
+  gatilho.id = identificador;
+  gatilho.className = "seletor-de-tempo__gatilho";
+  gatilho.type = "button";
+  gatilho.value = "";
+  gatilho.setAttribute("aria-controls", identificadorDoPainel);
+  gatilho.setAttribute("aria-describedby", identificadorDoErro);
+  gatilho.setAttribute("aria-expanded", "false");
+  gatilho.setAttribute("aria-haspopup", "dialog");
+  gatilho.textContent = textoDoGatilho;
+
+  painel.id = identificadorDoPainel;
+  painel.className = "seletor-de-tempo__painel";
+  painel.hidden = true;
+  painel.setAttribute("aria-label", `Selecionar ${descricaoDoCampo}`);
+  painel.setAttribute("role", "dialog");
+
+  cabecalhoDasColunas.className = "seletor-de-tempo__cabecalho";
+  cabecalhoDasColunas.append(
+    ...colunasDoTempo.map(({ titulo }) => titulo),
+  );
+
+  janelaDoSeletor.className = "seletor-de-tempo__janela";
+  faixaDeSelecao.className = "seletor-de-tempo__faixa-de-selecao";
+  faixaDeSelecao.setAttribute("aria-hidden", "true");
+
+  colunas.className = "seletor-de-tempo__colunas";
+  colunas.append(...colunasDoTempo.map(({ coluna }) => coluna));
+  janelaDoSeletor.append(faixaDeSelecao, colunas);
+
+  aplicarTempo.className = "seletor-de-tempo__aplicar";
+  aplicarTempo.type = "button";
+  aplicarTempo.textContent = "Aplicar";
+  aplicarTempo.disabled = valorInicialInvalido;
+
+  painel.append(cabecalhoDasColunas, janelaDoSeletor, aplicarTempo);
+  if (gatilho.isConnected) {
+    gatilho.replaceWith(seletorDeTempo);
+  }
+
+  seletorDeTempo.append(gatilho, painel);
+
+  gatilho.addEventListener("click", () => {
+    const deveAbrir = seletorDeTempo.dataset.aberto !== "true";
+
+    if (!deveAbrir) {
+      fecharSeletorDeTempo(seletorDeTempo, { devolverFoco: true });
+      return;
+    }
+
+    fecharOutrosSeletoresDeTempo(seletorDeTempo);
+    seletorDeTempo.dataset.aberto = "true";
+    gatilho.setAttribute("aria-expanded", "true");
+    painel.hidden = false;
+
+    window.requestAnimationFrame(() => {
+      for (const colunaDoTempo of colunasDoTempo) {
+        colunaDoTempo.alinharSelecao();
+      }
+
+      colunasDoTempo[0].lista.focus({ preventScroll: true });
+    });
+  });
+
+  aplicarTempo.addEventListener("click", () => {
+    gatilho.value = tempoSelecionado();
+    gatilho.textContent = gatilho.value;
+    fecharSeletorDeTempo(seletorDeTempo, { devolverFoco: true });
+    aoAplicar(gatilho);
+  });
+
+  seletorDeTempo.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape") {
+      evento.preventDefault();
+      fecharSeletorDeTempo(seletorDeTempo, { devolverFoco: true });
+    }
+  });
+
+  return { gatilho, seletorDeTempo };
+}
+
+function criarCampoDoTempoDaCorrida(numeroDaCorrida) {
+  const grupo = document.createElement("div");
+  const rotulo = document.createElement("label");
+  const erro = document.createElement("p");
+  const identificador = `${CAMPO_TEMPO_DA_CORRIDA.identificador}-corrida-${numeroDaCorrida}`;
+  const identificadorDoErro = `erro-${identificador}`;
+  const { gatilho, seletorDeTempo } = criarSeletorDeTempo({
+    aoAplicar: (campo) => {
+      validarCampoDaCorridaManual(campo);
+      definirErro(null, erroPreenchimentoManual, "");
+    },
+    colunasDoSeletor: [
+      { maximo: HORAS_MAXIMAS_DO_SELETOR, nome: "Horas" },
+      { maximo: 59, nome: "Minutos" },
+      { maximo: 59, nome: "Segundos" },
+    ],
+    descricaoDoCampo: CAMPO_TEMPO_DA_CORRIDA.nome,
+    identificador,
+    identificadorDoErro,
+    textoDoGatilho: "Selecionar tempo",
+    valorInicialInvalido: true,
+  });
+
+  grupo.className = "grupo-de-campo grupo-de-campo--tempo-da-corrida";
+  rotulo.htmlFor = identificador;
+  rotulo.textContent = CAMPO_TEMPO_DA_CORRIDA.nome;
+  gatilho.dataset.tempoDaCorrida = "";
+
+  erro.className = "erro";
+  erro.id = identificadorDoErro;
+  erro.setAttribute("aria-atomic", "true");
+  erro.setAttribute("aria-live", "polite");
+
+  grupo.append(rotulo, seletorDeTempo, erro);
+
+  return grupo;
+}
+
+function configurarSeletorDoHorarioDaLargada() {
+  const gatilho = document.querySelector("#meta-horario-da-largada");
+  const identificadorDoErro = gatilho.getAttribute("aria-describedby");
+
+  criarSeletorDeTempo({
+    aoAplicar: (campo) => validarCampoDaMetaDaProximaCorrida(campo),
+    colunasDoSeletor: [
+      { maximo: 23, nome: "Horas" },
+      { maximo: 59, nome: "Minutos" },
+    ],
+    descricaoDoCampo: "Horário da Largada",
+    gatilho,
+    identificador: gatilho.id,
+    identificadorDoErro,
+    textoDoGatilho: "Selecionar horário",
+  });
+}
+
 function criarCorridaManual(numeroDaCorrida) {
   const corrida = document.createElement("fieldset");
   const titulo = document.createElement("legend");
@@ -258,9 +745,11 @@ function criarCorridaManual(numeroDaCorrida) {
   titulo.textContent = `Corrida ${numeroDaCorrida}`;
   campos.className = "corrida-manual__campos";
 
-  for (const campo of CAMPOS_DA_PLANILHA_DE_TEMPOS) {
+  for (const campo of CAMPOS_DO_PREENCHIMENTO_MANUAL_PARA_EXIBICAO) {
     campos.append(criarCampoDaCorrida(campo, numeroDaCorrida));
   }
+
+  campos.append(criarCampoDoTempoDaCorrida(numeroDaCorrida));
 
   corrida.append(titulo, campos);
 
@@ -287,13 +776,21 @@ function preencherCamposManuais() {
 }
 
 function validarCampoDaCorridaManual(entrada) {
+  const ehCampoDeTempoUnificado = entrada.matches(
+    "[data-tempo-da-corrida]",
+  );
   const campo = camposDaPlanilhaPorNome.get(
     entrada.dataset.colunaDaPlanilha,
   );
   const elementoDoErro = document.querySelector(
     `#${entrada.getAttribute("aria-describedby")}`,
   );
-  const mensagem = validarValorDaColuna(campo, entrada.value);
+  const mensagem = ehCampoDeTempoUnificado
+    ? validarTempoDaCorrida(entrada.value)
+    : validarValorDaColuna(campo, entrada.value, {
+        dataMaxima:
+          campo.nome === "Data da Corrida" ? obterDataAtualIso() : campo.maximo,
+      });
 
   return definirErro(entrada, elementoDoErro, mensagem);
 }
@@ -492,7 +989,7 @@ function validarPreenchimentoManual() {
   let primeiroCampoInvalido;
 
   for (const entrada of camposDaPlanilha.querySelectorAll(
-    "input[data-coluna-da-planilha]",
+    "input[data-coluna-da-planilha], [data-tempo-da-corrida]",
   )) {
     const campoInvalido = validarCampoDaCorridaManual(entrada);
 
@@ -525,7 +1022,7 @@ function validarCampoDaMetaDaProximaCorrida(entrada) {
 function validarFormularioDaMetaDaProximaCorrida() {
   let primeiroCampoInvalido;
 
-  for (const entrada of camposDaMetaDaProximaCorrida) {
+  for (const entrada of obterCamposDaMetaDaProximaCorrida()) {
     const campoInvalido = validarCampoDaMetaDaProximaCorrida(entrada);
 
     if (campoInvalido && !primeiroCampoInvalido) {
@@ -538,7 +1035,7 @@ function validarFormularioDaMetaDaProximaCorrida() {
 
 function obterMetaDaProximaCorridaInformada() {
   const valoresInformados = Object.fromEntries(
-    [...camposDaMetaDaProximaCorrida].map((entrada) => [
+    [...obterCamposDaMetaDaProximaCorrida()].map((entrada) => [
       entrada.dataset.campoDaMeta,
       entrada.value,
     ]),
@@ -549,10 +1046,28 @@ function obterMetaDaProximaCorridaInformada() {
 
 function obterLinhasDoPreenchimentoManual() {
   return [...camposDaPlanilha.querySelectorAll(".corrida-manual")].map(
-    (corridaManual) =>
-      [...corridaManual.querySelectorAll("input[data-coluna-da-planilha]")].map(
-        (entrada) => entrada.value,
-      ),
+    (corridaManual) => {
+      const valoresInformadosPorColuna = new Map(
+        [
+          ...corridaManual.querySelectorAll("input[data-coluna-da-planilha]"),
+        ].map((entrada) => [
+          entrada.dataset.colunaDaPlanilha,
+          entrada.value,
+        ]),
+      );
+      const valoresDiretosDaPlanilha =
+        CAMPOS_DIRETOS_DO_PREENCHIMENTO_MANUAL.map((campo) =>
+          valoresInformadosPorColuna.get(campo.nome),
+        );
+      const tempoDaCorrida = corridaManual.querySelector(
+        "[data-tempo-da-corrida]",
+      ).value;
+
+      return [
+        ...valoresDiretosDaPlanilha,
+        ...converterTempoDaCorridaParaColunasDaPlanilha(tempoDaCorrida),
+      ];
+    },
   );
 }
 
@@ -840,7 +1355,11 @@ adicionarCorrida.addEventListener("click", () => {
 });
 
 camposDaPlanilha.addEventListener("change", (evento) => {
-  if (evento.target.matches("input[data-coluna-da-planilha]")) {
+  if (
+    evento.target.matches(
+      "input[data-coluna-da-planilha], input[data-tempo-da-corrida]",
+    )
+  ) {
     validarCampoDaCorridaManual(evento.target);
     definirErro(null, erroPreenchimentoManual, "");
   }
@@ -848,7 +1367,9 @@ camposDaPlanilha.addEventListener("change", (evento) => {
 
 camposDaPlanilha.addEventListener("input", (evento) => {
   if (
-    evento.target.matches('input[data-coluna-da-planilha][aria-invalid="true"]')
+    evento.target.matches(
+      'input[data-coluna-da-planilha][aria-invalid="true"], input[data-tempo-da-corrida][aria-invalid="true"]',
+    )
   ) {
     validarCampoDaCorridaManual(evento.target);
     definirErro(null, erroPreenchimentoManual, "");
@@ -878,6 +1399,16 @@ previewFotoImagem.addEventListener("error", () => {
     "A foto selecionada é inválida ou está corrompida.",
     "alert",
   );
+});
+
+document.addEventListener("pointerdown", (evento) => {
+  for (const seletorDeTempo of document.querySelectorAll(
+    '.seletor-de-tempo[data-aberto="true"]',
+  )) {
+    if (!seletorDeTempo.contains(evento.target)) {
+      fecharSeletorDeTempo(seletorDeTempo);
+    }
+  }
 });
 
 baixarTemplateDeCorridas.addEventListener("click", () => {
@@ -919,13 +1450,13 @@ nomeOuApelido.addEventListener("input", () => {
 });
 
 formularioMetaDaProximaCorrida.addEventListener("change", (evento) => {
-  if (evento.target.matches("input[data-campo-da-meta]")) {
+  if (evento.target.matches("[data-campo-da-meta]")) {
     validarCampoDaMetaDaProximaCorrida(evento.target);
   }
 });
 
 formularioMetaDaProximaCorrida.addEventListener("input", (evento) => {
-  if (evento.target.matches('input[data-campo-da-meta][aria-invalid="true"]')) {
+  if (evento.target.matches('[data-campo-da-meta][aria-invalid="true"]')) {
     validarCampoDaMetaDaProximaCorrida(evento.target);
   }
 });
@@ -1026,6 +1557,7 @@ formulario.addEventListener("submit", async (evento) => {
   }
 });
 
+configurarSeletorDoHorarioDaLargada();
 preencherCamposManuais();
 alternarFonteDeDados();
 atualizarEstadoVisualDoEnvioDaPlanilha();

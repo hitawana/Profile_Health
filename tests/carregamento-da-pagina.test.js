@@ -76,3 +76,21 @@ test("versiona todos os módulos ES com o mesmo ?v= do script de entrada", async
     "o import map precisa vir antes do primeiro módulo",
   );
 });
+
+test("declara o favicon da marca em 32, 16 e 180 px, com os arquivos no projeto", async () => {
+  const html = await readFile(new URL("index.html", raiz), "utf8");
+  const icones = [
+    ['rel="icon" type="image/png" sizes="32x32"', "assets/brand/favicon-32.png", 32],
+    ['rel="icon" type="image/png" sizes="16x16"', "assets/brand/favicon-16.png", 16],
+    ['rel="apple-touch-icon" sizes="180x180"', "assets/brand/apple-touch-icon-180.png", 180],
+  ];
+
+  assert.doesNotMatch(html, /href="data:,"/);
+  for (const [atributos, caminho, tamanho] of icones) {
+    assert.ok(html.includes(`<link ${atributos} href="${caminho}">`), caminho);
+    const png = await readFile(new URL(caminho, raiz));
+    assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
+    assert.equal(png.readUInt32BE(16), tamanho);
+    assert.equal(png.readUInt32BE(20), tamanho);
+  }
+});

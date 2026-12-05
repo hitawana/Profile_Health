@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  FOLGA_MINIMA_DO_EIXO_EM_SEGUNDOS,
   ROTULO_SEU_RITMO,
   ROTULO_SUA_META,
+  TEXTO_DO_CROSSOVER,
   adicionarRitmoProjetadoAoHistorico,
   areaEntreRitmoEMetaPlugin,
+  calcularLimitesDoEixoDoRitmo,
   calcularPontoInterpoladoDoCrossover,
   crossoverPlugin,
   criarConfiguracaoDoHistoricoDeRitmo,
@@ -160,19 +163,61 @@ test("interpola o pixel exato do cruzamento entre dois registros", () => {
   assert.equal(ponto.y, 50);
 });
 
-test("preenche os dois lados da área quando as linhas se cruzam", () => {
-  let quantidadeDePreenchimentos = 0;
-  const contexto = {
-    beginPath() {},
-    closePath() {},
-    fill() {
-      quantidadeDePreenchimentos += 1;
-    },
-    lineTo() {},
-    moveTo() {},
+test("marca o primeiro registro quando o histórico já começa na meta", () => {
+  const ponto = calcularPontoInterpoladoDoCrossover({
+    metas: [344, 344, 344],
+    pontosDasMetas: [
+      { x: 0, y: 50 },
+      { x: 50, y: 50 },
+      { x: 100, y: 50 },
+    ],
+    pontosDosRitmos: [
+      { x: 0, y: 70 },
+      { x: 50, y: 40 },
+      { x: 100, y: 80 },
+    ],
+    ritmos: [336, 345, 331],
+  });
+
+  assert.equal(ponto.indiceAtual, 0);
+  assert.equal(ponto.x, 0);
+  assert.equal(ponto.y, 70);
+});
+
+test("não marca nada quando o ritmo nunca alcança a meta", () => {
+  assert.equal(
+    calcularPontoInterpoladoDoCrossover({
+      metas: [300, 300],
+      pontosDasMetas: [{ x: 0, y: 50 }, { x: 100, y: 50 }],
+      pontosDosRitmos: [{ x: 0, y: 10 }, { x: 100, y: 20 }],
+      ritmos: [320, 310],
+    }),
+    null,
+  );
+});
+
+function criarContextoQueRegistra() {
+  const chamadas = [];
+  const registrar =
+    (nome) =>
+    (...argumentos) =>
+      chamadas.push([nome, ...argumentos]);
+
+  return {
+    chamadas,
+    beginPath: registrar("beginPath"),
+    bezierCurveTo: registrar("bezierCurveTo"),
+    closePath: registrar("closePath"),
+    fill: registrar("fill"),
+    lineTo: registrar("lineTo"),
+    moveTo: registrar("moveTo"),
     restore() {},
     save() {},
   };
+}
+
+test("preenche os dois lados da área num só contorno quando as linhas se cruzam", () => {
+  const contexto = criarContextoQueRegistra();
   const metadados = [
     { data: [{ x: 0, y: 10 }, { x: 100, y: 90 }] },
     { data: [{ x: 0, y: 50 }, { x: 100, y: 50 }] },
@@ -194,11 +239,85 @@ test("preenche os dois lados da área quando as linhas se cruzam", () => {
     corDaArea: visualizacaoDoDesignSystem.corAccentSoft,
   });
 
-  assert.equal(quantidadeDePreenchimentos, 2);
-  assert.equal(
-    contexto.fillStyle,
-    visualizacaoDoDesignSystem.corAccentSoft,
+  assert.deepEqual(
+    contexto.chamadas.map(([nome]) => nome),
+    ["beginPath", "moveTo", "lineTo", "lineTo", "lineTo", "closePath", "fill"],
   );
+  assert.equal(contexto.fillStyle, visualizacaoDoDesignSystem.corAccentSoft);
+});
+
+test("a área acompanha a curva da linha pelos pontos de controle do Chart.js", () => {
+  const contexto = criarContextoQueRegistra();
+  const linhasAtualizadas = [];
+  const ponto = (x, y) => ({ x, y, cp1x: x - 10, cp1y: y + 1, cp2x: x + 10, cp2y: y - 1 });
+  const metadados = [
+    {
+      data: [ponto(0, 10), ponto(100, 90)],
+      dataset: { updateControlPoints: () => linhasAtualizadas.push("ritmo") },
+    },
+    {
+      data: [ponto(0, 50), ponto(100, 50)],
+      dataset: { updateControlPoints: () => linhasAtualizadas.push("meta") },
+    },
+  ];
+  const grafico = {
+    chartArea: { bottom: 100, left: 0, right: 100, top: 0 },
+    ctx: contexto,
+    data: {
+      datasets: [
+        { data: [360, 300], label: ROTULO_SEU_RITMO },
+        { data: [320, 320], label: ROTULO_SUA_META },
+      ],
+    },
+    getDatasetMeta(indice) {
+      return metadados[indice];
+    },
+  };
+
+  areaEntreRitmoEMetaPlugin.beforeDatasetsDraw(grafico, {}, { corDaArea: "x" });
+
+  const curvas = contexto.chamadas.filter(([nome]) => nome === "bezierCurveTo");
+
+  assert.deepEqual(linhasAtualizadas, ["ritmo", "meta"]);
+  assert.equal(curvas.length, 2);
+  // Ida: cp2 do ponto anterior → cp1 do alvo, igual ao traçado da linha.
+  assert.deepEqual(curvas[0].slice(1), [10, 9, 90, 91, 100, 90]);
+  // Volta (invertida): cp1 do ponto anterior → cp2 do alvo.
+  assert.deepEqual(curvas[1].slice(1), [90, 51, 10, 49, 0, 50]);
+});
+
+test("dá folga ao eixo Y para comportar ritmo e meta", () => {
+  const limites = calcularLimitesDoEixoDoRitmo([336, 345, 331], [344, 344, 344]);
+
+  assert.ok(limites.max >= 345 + FOLGA_MINIMA_DO_EIXO_EM_SEGUNDOS);
+  assert.ok(limites.min <= 331 - FOLGA_MINIMA_DO_EIXO_EM_SEGUNDOS);
+  assert.equal(limites.max % 5, 0);
+  assert.equal(limites.min % 5, 0);
+  assert.equal(calcularLimitesDoEixoDoRitmo([], [Number.NaN]), null);
+});
+
+test("aplica os limites do eixo ao incluir o Ritmo da meta", () => {
+  let atualizado = false;
+  const grafico = {
+    data: {
+      datasets: [{ data: [300, 310], label: ROTULO_SEU_RITMO }],
+      labels: ["a", "b"],
+    },
+    options: { scales: { y: {} } },
+    update() {
+      atualizado = true;
+    },
+  };
+
+  adicionarRitmoProjetadoAoHistorico({
+    graficoDoHistorico: grafico,
+    ritmoProjetadoEmSegundosPorKm: 400,
+    visualizacaoDoDesignSystem,
+  });
+
+  assert.ok(atualizado);
+  assert.ok(grafico.options.scales.y.max >= 410);
+  assert.ok(grafico.options.scales.y.min <= 290);
 });
 
 test("crossoverPlugin desenha a conquista no primeiro cruzamento", () => {
@@ -257,7 +376,8 @@ test("crossoverPlugin desenha a conquista no primeiro cruzamento", () => {
   assert.equal(yDoDestaque, 50);
   assert.equal(raio, 8);
   assert.notEqual(xDoDestaque, 100);
-  assert.equal(texto, "Aqui você bateu sua meta");
+  assert.equal(texto, TEXTO_DO_CROSSOVER);
+  assert.doesNotMatch(texto, /bateu/);
   assert.ok(Math.abs(xDoTexto - 128 / 3) < TOLERANCIA_DE_PIXEL);
   assert.equal(yDoTexto, 26);
 });

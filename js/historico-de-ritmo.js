@@ -8,7 +8,8 @@ const formatadorDaDataDaCorrida = new Intl.DateTimeFormat("pt-BR", {
 });
 
 export const ROTULO_SEU_RITMO = "Seu ritmo";
-export const ROTULO_SUA_META = "Sua meta";
+export const ROTULO_SUA_META = "Ritmo da meta";
+export const TEXTO_DO_CROSSOVER = "1ª vez no ritmo da meta";
 
 export function ordenarCorridasPorData(corridasExtraidas) {
   return [...corridasExtraidas].sort((corridaA, corridaB) =>
@@ -42,99 +43,149 @@ function interpolarCoordenada(inicial, final, proporcao) {
   return inicial + (final - inicial) * proporcao;
 }
 
+function pontoDoGraficoEhValido(ponto) {
+  return Boolean(ponto) && Number.isFinite(ponto.x) && Number.isFinite(ponto.y);
+}
+
+/**
+ * Localiza a PRIMEIRA vez em que o ritmo alcançou a meta. Se o histórico já
+ * começa no ritmo da meta, o destaque fica no próprio primeiro registro; do
+ * contrário, é interpolado o cruzamento entre o registro anterior (mais lento
+ * que a meta) e o primeiro registro que a alcançou.
+ */
 export function calcularPontoInterpoladoDoCrossover({
   metas,
   pontosDasMetas,
   pontosDosRitmos,
   ritmos,
 }) {
-  for (let indice = 1; indice < ritmos.length; indice += 1) {
-    const indiceAnterior = indice - 1;
-    const ritmoAnterior = ritmos[indiceAnterior];
-    const ritmoAtual = ritmos[indice];
-    const metaAnterior = metas[indiceAnterior];
-    const metaAtual = metas[indice];
-    const pontoDoRitmoAnterior = pontosDosRitmos[indiceAnterior];
-    const pontoDoRitmoAtual = pontosDosRitmos[indice];
-    const pontoDaMetaAnterior = pontosDasMetas[indiceAnterior];
-    const pontoDaMetaAtual = pontosDasMetas[indice];
-    const valores = [ritmoAnterior, ritmoAtual, metaAnterior, metaAtual];
-    const pontos = [
-      pontoDoRitmoAnterior,
-      pontoDoRitmoAtual,
-      pontoDaMetaAnterior,
-      pontoDaMetaAtual,
-    ];
+  const indiceAtual = obterIndiceDoPrimeiroCrossover(ritmos, metas);
 
-    if (
-      valores.some((valor) => !Number.isFinite(valor)) ||
-      pontos.some(
-        (ponto) =>
-          !ponto ||
-          !Number.isFinite(ponto.x) ||
-          !Number.isFinite(ponto.y),
-      )
-    ) {
-      continue;
-    }
+  if (indiceAtual < 0) {
+    return null;
+  }
 
-    const diferencaAnterior = ritmoAnterior - metaAnterior;
-    const diferencaAtual = ritmoAtual - metaAtual;
-    const cruzouAbaixoDaMeta =
-      diferencaAnterior >= 0 && diferencaAtual <= 0;
+  const indiceAnterior = indiceAtual - 1;
+  const pontoDoRitmoAtual = pontosDosRitmos[indiceAtual];
+  const pontoDaMetaAtual = pontosDasMetas[indiceAtual];
 
-    if (!cruzouAbaixoDaMeta) {
-      continue;
-    }
+  if (!pontoDoGraficoEhValido(pontoDoRitmoAtual)) {
+    return null;
+  }
 
-    const variacaoDaDiferenca = diferencaAnterior - diferencaAtual;
-    const proporcao =
-      variacaoDaDiferenca === 0
-        ? 0
-        : diferencaAnterior / variacaoDaDiferenca;
-    const xDoRitmo = interpolarCoordenada(
-      pontoDoRitmoAnterior.x,
-      pontoDoRitmoAtual.x,
-      proporcao,
-    );
-    const yDoRitmo = interpolarCoordenada(
-      pontoDoRitmoAnterior.y,
-      pontoDoRitmoAtual.y,
-      proporcao,
-    );
-    const xDaMeta = interpolarCoordenada(
-      pontoDaMetaAnterior.x,
-      pontoDaMetaAtual.x,
-      proporcao,
-    );
-    const yDaMeta = interpolarCoordenada(
-      pontoDaMetaAnterior.y,
-      pontoDaMetaAtual.y,
-      proporcao,
-    );
+  const pontoDoRitmoAnterior = pontosDosRitmos[indiceAnterior];
+  const pontoDaMetaAnterior = pontosDasMetas[indiceAnterior];
+  const diferencaAnterior = ritmos[indiceAnterior] - metas[indiceAnterior];
+  const haRegistroAnteriorComparavel =
+    indiceAtual > 0 &&
+    Number.isFinite(diferencaAnterior) &&
+    diferencaAnterior >= 0 &&
+    pontoDoGraficoEhValido(pontoDoRitmoAnterior) &&
+    pontoDoGraficoEhValido(pontoDaMetaAnterior) &&
+    pontoDoGraficoEhValido(pontoDaMetaAtual);
 
+  if (!haRegistroAnteriorComparavel) {
     return Object.freeze({
-      indiceAtual: indice,
-      indiceAnterior,
-      proporcao,
-      x: (xDoRitmo + xDaMeta) / 2,
-      y: (yDoRitmo + yDaMeta) / 2,
+      indiceAtual,
+      indiceAnterior: indiceAtual,
+      proporcao: 1,
+      x: pontoDoRitmoAtual.x,
+      y: pontoDoRitmoAtual.y,
     });
   }
 
-  return null;
+  const diferencaAtual = ritmos[indiceAtual] - metas[indiceAtual];
+  const variacaoDaDiferenca = diferencaAnterior - diferencaAtual;
+  const proporcao =
+    variacaoDaDiferenca === 0 ? 0 : diferencaAnterior / variacaoDaDiferenca;
+  const xDoRitmo = interpolarCoordenada(
+    pontoDoRitmoAnterior.x,
+    pontoDoRitmoAtual.x,
+    proporcao,
+  );
+  const yDoRitmo = interpolarCoordenada(
+    pontoDoRitmoAnterior.y,
+    pontoDoRitmoAtual.y,
+    proporcao,
+  );
+  const xDaMeta = interpolarCoordenada(
+    pontoDaMetaAnterior.x,
+    pontoDaMetaAtual.x,
+    proporcao,
+  );
+  const yDaMeta = interpolarCoordenada(
+    pontoDaMetaAnterior.y,
+    pontoDaMetaAtual.y,
+    proporcao,
+  );
+
+  return Object.freeze({
+    indiceAtual,
+    indiceAnterior,
+    proporcao,
+    x: (xDoRitmo + xDaMeta) / 2,
+    y: (yDoRitmo + yDaMeta) / 2,
+  });
 }
 
-function preencherPoligono(ctx, pontos) {
-  ctx.beginPath();
-  ctx.moveTo(pontos[0].x, pontos[0].y);
+export const FOLGA_MINIMA_DO_EIXO_EM_SEGUNDOS = 10;
+export const PROPORCAO_DE_FOLGA_DO_EIXO = 0.15;
 
-  for (const ponto of pontos.slice(1)) {
-    ctx.lineTo(ponto.x, ponto.y);
+/**
+ * Limites do eixo Y (s/km) que comportam ritmo e meta com folga, para que
+ * nenhuma das linhas encoste na borda do gráfico. Arredonda a 5 s.
+ */
+export function calcularLimitesDoEixoDoRitmo(...series) {
+  const valores = series.flat().filter(Number.isFinite);
+
+  if (valores.length === 0) {
+    return null;
   }
 
-  ctx.closePath();
-  ctx.fill();
+  const menor = Math.min(...valores);
+  const maior = Math.max(...valores);
+  const folga = Math.max(
+    (maior - menor) * PROPORCAO_DE_FOLGA_DO_EIXO,
+    FOLGA_MINIMA_DO_EIXO_EM_SEGUNDOS,
+  );
+
+  return Object.freeze({
+    max: Math.ceil((maior + folga) / 5) * 5,
+    min: Math.max(0, Math.floor((menor - folga) / 5) * 5),
+  });
+}
+
+function pontoTemControle(ponto, chaveX, chaveY) {
+  return Number.isFinite(ponto?.[chaveX]) && Number.isFinite(ponto?.[chaveY]);
+}
+
+// Mesmo traçado que o Chart.js usa na linha: curva de Bézier pelos pontos de
+// controle de cada ponto; sem controle (tension 0), segmento reto.
+function tracarSegmento(ctx, anterior, alvo, invertido) {
+  const [x1, y1, x2, y2] = invertido
+    ? ["cp1x", "cp1y", "cp2x", "cp2y"]
+    : ["cp2x", "cp2y", "cp1x", "cp1y"];
+
+  if (pontoTemControle(anterior, x1, y1) && pontoTemControle(alvo, x2, y2)) {
+    ctx.bezierCurveTo(
+      anterior[x1],
+      anterior[y1],
+      alvo[x2],
+      alvo[y2],
+      alvo.x,
+      alvo.y,
+    );
+    return;
+  }
+
+  ctx.lineTo(alvo.x, alvo.y);
+}
+
+function atualizarControlesDaLinha(grafico, metadados) {
+  metadados.dataset?.updateControlPoints?.(
+    grafico.chartArea,
+    metadados.iScale?.axis ?? "x",
+  );
 }
 
 export const areaEntreRitmoEMetaPlugin = Object.freeze({
@@ -151,67 +202,57 @@ export const areaEntreRitmoEMetaPlugin = Object.freeze({
       return;
     }
 
-    const pontosDoSeuRitmo =
-      grafico.getDatasetMeta(indiceDoSeuRitmo).data;
-    const pontosDaSuaMeta = grafico.getDatasetMeta(indiceDaSuaMeta).data;
+    const metadadosDoSeuRitmo = grafico.getDatasetMeta(indiceDoSeuRitmo);
+    const metadadosDaSuaMeta = grafico.getDatasetMeta(indiceDaSuaMeta);
 
-    if (pontosDoSeuRitmo.length < 2 || pontosDaSuaMeta.length < 2) {
+    atualizarControlesDaLinha(grafico, metadadosDoSeuRitmo);
+    atualizarControlesDaLinha(grafico, metadadosDaSuaMeta);
+
+    const pontosDoSeuRitmo = metadadosDoSeuRitmo.data;
+    const pontosDaSuaMeta = metadadosDaSuaMeta.data;
+    const quantidade = Math.min(pontosDoSeuRitmo.length, pontosDaSuaMeta.length);
+
+    if (
+      quantidade < 2 ||
+      [...pontosDoSeuRitmo, ...pontosDaSuaMeta]
+        .slice(0, quantidade * 2)
+        .some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))
+    ) {
       return;
     }
 
     const { ctx } = grafico;
 
+    // Um único contorno: ida pela curva do ritmo, volta pela linha da meta.
+    // Quando as linhas se cruzam, o contorno forma dois lóbulos e ambos são
+    // preenchidos, sem polígonos retos que se descolam da curva.
     ctx.save();
     ctx.fillStyle = opcoes.corDaArea;
+    ctx.beginPath();
+    ctx.moveTo(pontosDoSeuRitmo[0].x, pontosDoSeuRitmo[0].y);
 
-    for (let indice = 0; indice < pontosDoSeuRitmo.length - 1; indice += 1) {
-      const ritmoInicial = pontosDoSeuRitmo[indice];
-      const ritmoFinal = pontosDoSeuRitmo[indice + 1];
-      const metaInicial = pontosDaSuaMeta[indice];
-      const metaFinal = pontosDaSuaMeta[indice + 1];
-      const pontos = [ritmoInicial, ritmoFinal, metaFinal, metaInicial];
-
-      if (
-        pontos.some(
-          ({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y),
-        )
-      ) {
-        continue;
-      }
-
-      const diferencaInicial = ritmoInicial.y - metaInicial.y;
-      const diferencaFinal = ritmoFinal.y - metaFinal.y;
-      const haCruzamento = diferencaInicial * diferencaFinal < 0;
-
-      if (!haCruzamento) {
-        preencherPoligono(ctx, pontos);
-        continue;
-      }
-
-      const proporcaoDoCruzamento =
-        Math.abs(diferencaInicial) /
-        (Math.abs(diferencaInicial) + Math.abs(diferencaFinal));
-      const pontoDoCruzamento = {
-        x:
-          ritmoInicial.x +
-          (ritmoFinal.x - ritmoInicial.x) * proporcaoDoCruzamento,
-        y:
-          ritmoInicial.y +
-          (ritmoFinal.y - ritmoInicial.y) * proporcaoDoCruzamento,
-      };
-
-      preencherPoligono(ctx, [
-        ritmoInicial,
-        pontoDoCruzamento,
-        metaInicial,
-      ]);
-      preencherPoligono(ctx, [
-        pontoDoCruzamento,
-        ritmoFinal,
-        metaFinal,
-      ]);
+    for (let indice = 1; indice < quantidade; indice += 1) {
+      tracarSegmento(
+        ctx,
+        pontosDoSeuRitmo[indice - 1],
+        pontosDoSeuRitmo[indice],
+        false,
+      );
     }
 
+    ctx.lineTo(pontosDaSuaMeta[quantidade - 1].x, pontosDaSuaMeta[quantidade - 1].y);
+
+    for (let indice = quantidade - 2; indice >= 0; indice -= 1) {
+      tracarSegmento(
+        ctx,
+        pontosDaSuaMeta[indice + 1],
+        pontosDaSuaMeta[indice],
+        true,
+      );
+    }
+
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   },
 });
@@ -249,7 +290,7 @@ export const crossoverPlugin = Object.freeze({
     const textoCabeAcima =
       pontoDoCrossover.y - opcoes.espacamentoDoTexto >=
       chartArea.top + opcoes.tamanhoDaFonte;
-    const textoX =
+    let textoX =
       pontoDoCrossover.x +
       (pontoFicaNaMetadeDireita
         ? -opcoes.espacamentoDoTexto
@@ -274,10 +315,40 @@ export const crossoverPlugin = Object.freeze({
     ctx.lineWidth = opcoes.espessuraDoDestaque;
     ctx.strokeStyle = opcoes.corDeDestaque;
     ctx.stroke();
-    ctx.fillStyle = opcoes.corDoTexto;
     ctx.font = `700 ${opcoes.tamanhoDaFonte}px ${opcoes.fonteDoTexto}`;
     ctx.textAlign = pontoFicaNaMetadeDireita ? "right" : "left";
     ctx.textBaseline = textoCabeAcima ? "bottom" : "top";
+
+    // Fundo atrás do texto para que a anotação não se misture às linhas.
+    const larguraDoTexto = ctx.measureText?.(opcoes.texto)?.width;
+
+    if (Number.isFinite(larguraDoTexto) && ctx.fillRect) {
+      const folga = opcoes.raioDoDestaque / 2;
+
+      // Mantém a anotação dentro da área do gráfico, sem cobrir os eixos.
+      if (pontoFicaNaMetadeDireita) {
+        textoX = Math.max(textoX, chartArea.left + larguraDoTexto + folga);
+      } else {
+        textoX = Math.min(textoX, chartArea.right - larguraDoTexto - folga);
+      }
+
+      const inicioX = pontoFicaNaMetadeDireita
+        ? textoX - larguraDoTexto
+        : textoX;
+      const inicioY = textoCabeAcima
+        ? textoY - opcoes.tamanhoDaFonte
+        : textoY;
+
+      ctx.fillStyle = opcoes.corDeFundo;
+      ctx.fillRect(
+        inicioX - folga,
+        inicioY - folga,
+        larguraDoTexto + folga * 2,
+        opcoes.tamanhoDaFonte + folga * 2,
+      );
+    }
+
+    ctx.fillStyle = opcoes.corDoTexto;
     ctx.fillText(opcoes.texto, textoX, textoY);
     ctx.restore();
   },
@@ -382,7 +453,7 @@ export function criarConfiguracaoDoHistoricoDeRitmo(
           fonteDoTexto: visualizacaoDoDesignSystem.fonteCorpo,
           raioDoDestaque: visualizacaoDoDesignSystem.espaco2,
           tamanhoDaFonte: visualizacaoDoDesignSystem.espaco3,
-          texto: "Aqui você bateu sua meta",
+          texto: TEXTO_DO_CROSSOVER,
         },
         legend: {
           align: "end",
@@ -429,13 +500,20 @@ export function criarConfiguracaoDoHistoricoDeRitmo(
           },
           ticks: {
             color: visualizacaoDoDesignSystem.corTextoSecundario,
+            autoSkipPadding: visualizacaoDoDesignSystem.espaco4,
             font: {
               family: visualizacaoDoDesignSystem.fonteDados,
             },
+            maxRotation: 0,
             padding: visualizacaoDoDesignSystem.espaco2,
           },
         },
         y: {
+          ...calcularLimitesDoEixoDoRitmo(
+            corridasOrdenadas.map(
+              ({ ritmoPaceEmSegundosPorKm }) => ritmoPaceEmSegundosPorKm,
+            ),
+          ),
           border: {
             display: false,
           },
@@ -520,6 +598,14 @@ export function adicionarRitmoProjetadoAoHistorico({
     serieDoSeuRitmo.backgroundColor =
       visualizacaoDoDesignSystem.corAccentSoft;
     serieDoSeuRitmo.fill = false;
+  }
+
+  const limitesDoEixo = calcularLimitesDoEixoDoRitmo(
+    ...graficoDoHistorico.data.datasets.map(({ data }) => data),
+  );
+
+  if (limitesDoEixo && graficoDoHistorico.options?.scales?.y) {
+    Object.assign(graficoDoHistorico.options.scales.y, limitesDoEixo);
   }
 
   graficoDoHistorico.update();

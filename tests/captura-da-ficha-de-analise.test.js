@@ -6,6 +6,7 @@ import {
   ATRIBUTO_DE_FICHA_PREPARADA_PARA_CAPTURA,
   capturarFichaDeAnaliseComoCanvas,
   estabilizarGraficoDaFichaDeAnalise,
+  imagemDaFichaSeraCapturada,
   prepararCopiaDaFichaDeAnalise,
 } from "../js/captura-da-ficha-de-analise.js";
 import {
@@ -119,12 +120,45 @@ test("prepara recursos e entrega a Ficha ao html2canvas sem alterar a original",
   assert.equal(opcoesRecebidas.onclone, prepararCopiaDaFichaDeAnalise);
 });
 
+test("exporta sem foto: ignora a imagem oculta e sem src em vez de decodificá-la", async () => {
+  const fotoAusente = {
+    complete: true,
+    naturalWidth: 0,
+    hidden: true,
+    getAttribute: () => null,
+    decode: () => Promise.reject(new Error("The source image cannot be decoded.")),
+  };
+  const ficha = criarFichaDeAnaliseFake({ imagens: [fotoAusente] });
+  const documento = {
+    fonts: { ready: Promise.resolve() },
+    querySelector: (seletor) =>
+      seletor === SELETOR_DA_FICHA_DE_ANALISE_EXPORTAVEL ? ficha : null,
+  };
+  const canvasCapturado = { tipo: "canvas-sem-foto" };
+
+  const resultado = await capturarFichaDeAnaliseComoCanvas({
+    agendarQuadro: (callback) => callback(),
+    bibliotecaChart: { getChart: () => null },
+    bibliotecaHtml2Canvas: () => Promise.resolve(canvasCapturado),
+    documento,
+  });
+
+  assert.equal(resultado, canvasCapturado);
+});
+
+test("só espera imagens visíveis e com src", () => {
+  assert.equal(imagemDaFichaSeraCapturada({ hidden: true, getAttribute: () => "blob:x" }), false);
+  assert.equal(imagemDaFichaSeraCapturada({ hidden: false, getAttribute: () => null }), false);
+  assert.equal(imagemDaFichaSeraCapturada({ hidden: false, getAttribute: () => "" }), false);
+  assert.equal(imagemDaFichaSeraCapturada({ hidden: false, getAttribute: () => "blob:x" }), true);
+});
+
 test("carrega html2canvas localmente antes do módulo principal", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const indiceHtml2Canvas = html.indexOf(
     "assets/vendor/html2canvas/html2canvas.min.js",
   );
-  const indiceTk01 = html.indexOf('type="module" src="js/tk01.js"');
+  const indiceTk01 = html.indexOf('type="module" src="js/tk01.js');
 
   assert.ok(indiceHtml2Canvas >= 0);
   assert.ok(indiceHtml2Canvas < indiceTk01);

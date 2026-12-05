@@ -15,6 +15,18 @@ function aguardarProximoQuadroDoNavegador(agendarQuadro) {
   return new Promise((resolver) => agendarQuadro(() => resolver()));
 }
 
+// Sem foto enviada, #foto-do-painel fica oculta e sem src; decode() dessa
+// imagem vazia rejeita e derrubava a exportação. Só esperamos o que aparece.
+export function imagemDaFichaSeraCapturada(imagem) {
+  if (imagem.hidden) {
+    return false;
+  }
+
+  return typeof imagem.getAttribute === "function"
+    ? Boolean(imagem.getAttribute("src"))
+    : true;
+}
+
 async function aguardarImagemDaFicha(imagem) {
   if (imagem.complete && imagem.naturalWidth > 0) {
     return;
@@ -48,7 +60,9 @@ export async function aguardarRecursosVisuaisDaFichaDeAnalise(
     await documento.fonts.ready;
   }
 
-  const imagens = Array.from(fichaDeAnalise.querySelectorAll("img"));
+  const imagens = Array.from(fichaDeAnalise.querySelectorAll("img")).filter(
+    imagemDaFichaSeraCapturada,
+  );
   await Promise.all(imagens.map(aguardarImagemDaFicha));
   await aguardarProximoQuadroDoNavegador(agendarQuadro);
 }

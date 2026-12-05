@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  apresentarBaseDoTempoEstimado,
   apresentarFormulaDaEstimativa,
   apresentarGatilhoDaEstimativa,
 } from "../js/apresentacao-da-estimativa.js";
@@ -87,4 +88,20 @@ test("explica o ajuste de fadiga quando a Meta é mais curta", () => {
         "Corridas mais curtas costumam permitir um ritmo um pouco mais rápido — já ajustamos sua estimativa pra isso",
     },
   );
+});
+
+test("explica a base do tempo estimado conforme a fórmula aplicada", () => {
+  assert.match(
+    apresentarBaseDoTempoEstimado(FORMULA_DE_EVOLUCAO_RECENTE),
+    /ritmo recente/,
+  );
+  assert.match(
+    apresentarBaseDoTempoEstimado(FORMULA_DE_PROJECAO_COM_FADIGA),
+    /média/,
+  );
+  assert.doesNotMatch(
+    apresentarBaseDoTempoEstimado(FORMULA_DE_PROJECAO_COM_FADIGA),
+    /mais recente/,
+  );
+  assert.equal(apresentarBaseDoTempoEstimado("Fórmula desconhecida"), "");
 });

@@ -166,6 +166,16 @@
   object-position: center;
 }
 
+.perfil-do-painel__iniciais {
+  display: grid;
+  place-items: center;
+  background: var(--cor-accent-soft);
+  color: var(--cor-accent);
+  font-family: var(--fonte-titulo);
+  font-size: var(--espaco-7);
+  line-height: 1;
+}
+
 .perfil-do-painel__informacoes {
   min-width: 0;
 }
@@ -251,7 +261,14 @@
 
 .historico-de-ritmo__grafico {
   position: relative;
-  height: calc(var(--espaco-10) + var(--espaco-9));
+  /* Mais altura no celular, onde o eixo X ocupa boa parte da área. */
+  height: calc(var(--espaco-10) * 2 + var(--espaco-6));
+}
+
+@media (min-width: 768px) {
+  .historico-de-ritmo__grafico {
+    height: calc(var(--espaco-10) + var(--espaco-9));
+  }
 }
 
 .historico-de-ritmo__grafico canvas {

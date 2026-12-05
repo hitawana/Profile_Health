@@ -64,6 +64,18 @@
     </svg>
 
     <main class="conteudo-principal" id="tela-de-entrada">
+      <p
+        class="container aviso-de-abertura erro"
+        id="aviso-de-falha-de-carregamento"
+        role="alert"
+        hidden
+      ></p>
+      <p class="container aviso-de-abertura erro" id="aviso-de-abertura" role="alert" hidden>
+        Abra o app por um servidor local: na pasta do projeto, rode
+        <code>python -m http.server 8765</code> e acesse
+        <code>http://localhost:8765</code>. Aberto direto do arquivo, o
+        navegador bloqueia os scripts e o formulário não funciona.
+      </p>
       <section
         class="container boas-vindas"
         aria-labelledby="titulo-boas-vindas"
@@ -100,11 +112,10 @@
           </svg>
 
           <div class="boas-vindas__conteudo">
-            <p class="sobretitulo">Boas-vindas</p>
             <h1 id="titulo-boas-vindas">Gere seu perfil de análise</h1>
             <p class="boas-vindas__resumo">
-              Informe seu nome, escolha uma foto e adicione os dados da sua
-              corrida.
+              Informe seu nome, adicione suas corridas e defina a meta da
+              próxima prova.
             </p>
           </div>
 
@@ -165,7 +176,7 @@
               </div>
 
               <fieldset class="fonte-de-dados">
-                <legend>Fonte de Dados da Corrida</legend>
+                <legend>Fonte de dados da corrida</legend>
 
                 <div class="fonte-de-dados__opcoes">
                   <label class="opcao-de-fonte">
@@ -203,7 +214,7 @@
             </div>
 
             <div class="grupo-de-campo foto-de-perfil">
-              <label for="foto-de-perfil">Foto de perfil</label>
+              <label for="foto-de-perfil">Foto de perfil (opcional)</label>
               <div class="foto-de-perfil__conteudo">
                 <div
                   class="preview-foto"
@@ -235,8 +246,7 @@
                     id="foto-de-perfil"
                     name="fotoDePerfil"
                     type="file"
-                    accept="image/*"
-                    required
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     aria-describedby="ajuda-foto-de-perfil erro-foto-de-perfil"
                   >
                 </div>
@@ -264,7 +274,7 @@
             <header class="fluxo-da-planilha__cabecalho">
               <h2 id="titulo-planilha-de-tempos">Planilha de tempos</h2>
               <p class="entrada-de-dados__descricao">
-                Baixe o modelo, preencha suas corridas e envie o arquivo.
+                Baixe o modelo, preencha suas corridas e selecione o arquivo.
               </p>
             </header>
 
@@ -306,17 +316,17 @@
                   id="estado-download-template"
                   aria-live="polite"
                 >
-                  Pronto para baixar.
+                  Já tem a planilha preenchida? Siga direto para o Passo 2.
                 </p>
               </article>
 
               <article
                 class="passo-da-planilha"
                 id="passo-envio-planilha"
-                data-estado="pendente"
+                data-estado="ativo"
               >
                 <p class="etiqueta">Passo 2</p>
-                <h3>Envie o arquivo preenchido</h3>
+                <h3>Selecione o arquivo preenchido</h3>
 
                 <div
                   class="controle-de-envio"
@@ -329,7 +339,7 @@
                     type="file"
                     accept=".xlsx"
                     required
-                    aria-label="Enviar planilha de tempos"
+                    aria-label="Selecionar planilha de tempos"
                     aria-describedby="estado-envio-planilha ajuda-planilha-de-tempos erro-planilha-de-tempos"
                   >
 
@@ -348,7 +358,6 @@
                     type="button"
                     aria-describedby="estado-envio-planilha"
                     aria-controls="planilha-de-tempos"
-                    disabled
                   >
                     <span class="acao-do-passo__icone" aria-hidden="true">
                       <svg
@@ -367,25 +376,12 @@
                     <span id="texto-envio-planilha">Selecionar arquivo</span>
                   </button>
 
-                  <div
-                    class="progresso-do-envio"
-                    id="progresso-do-envio-da-planilha"
-                    role="progressbar"
-                    aria-label="Progresso do envio da planilha"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    aria-valuetext="Aguardando envio"
-                    hidden
-                  >
-                    <span class="progresso-do-envio__barra"></span>
-                  </div>
-
                   <p
                     class="estado-do-passo"
                     id="estado-envio-planilha"
                     aria-live="polite"
                   >
-                    Conclua o Passo 1 para selecionar o arquivo.
+                    Selecione um arquivo .xlsx.
                   </p>
                 </div>
 
@@ -443,12 +439,35 @@
             aria-labelledby="titulo-meta-da-proxima-corrida"
           >
             <h2 id="titulo-meta-da-proxima-corrida">
-              Meta da Próxima Corrida
+              Meta da próxima corrida
             </h2>
             <p class="entrada-de-dados__descricao">
               Informe os dados da corrida que você pretende realizar.
             </p>
             <div class="meta-da-proxima-corrida__campos">
+              <div class="grupo-de-campo">
+                <label for="meta-distancia-km">
+                  Distância (km) <span class="campo-obrigatorio">obrigatório</span>
+                </label>
+                <input
+                  id="meta-distancia-km"
+                  name="metaDistanciaKm"
+                  type="number"
+                  min="0.1"
+                  max="1000"
+                  step="any"
+                  inputmode="decimal"
+                  required
+                  data-campo-da-meta="distanciaKm"
+                  aria-describedby="erro-meta-distancia-km"
+                >
+                <p
+                  class="erro"
+                  id="erro-meta-distancia-km"
+                  aria-atomic="true"
+                  aria-live="polite"
+                ></p>
+              </div>
               <div class="grupo-de-campo">
                 <label for="meta-nome-da-corrida">Nome da Corrida</label>
                 <input
@@ -519,26 +538,6 @@
                   aria-live="polite"
                 ></p>
               </div>
-              <div class="grupo-de-campo">
-                <label for="meta-distancia-km">Distância (km)</label>
-                <input
-                  id="meta-distancia-km"
-                  name="metaDistanciaKm"
-                  type="number"
-                  min="0"
-                  step="any"
-                  inputmode="decimal"
-                  required
-                  data-campo-da-meta="distanciaKm"
-                  aria-describedby="erro-meta-distancia-km"
-                >
-                <p
-                  class="erro"
-                  id="erro-meta-distancia-km"
-                  aria-atomic="true"
-                  aria-live="polite"
-                ></p>
-              </div>
             </div>
           </section>
 
@@ -568,7 +567,7 @@
                   hidden
                 >
               </span>
-              <span class="acao-principal__texto">Gerar Análise</span>
+              <span class="acao-principal__texto">Gerar análise</span>
               <span class="acao-principal__icone" aria-hidden="true">
                 <svg viewBox="0 0 24 24" focusable="false">
                   <path d="M5 12h13M13 7l5 5-5 5"></path>
@@ -665,9 +664,15 @@
               id="foto-do-painel"
               alt=""
             >
+            <span
+              class="perfil-do-painel__foto perfil-do-painel__iniciais"
+              id="iniciais-do-painel"
+              aria-hidden="true"
+              hidden
+            ></span>
             <div class="perfil-do-painel__informacoes">
               <p class="perfil-do-painel__identificacao">Atleta amador</p>
-              <h1 id="titulo-do-painel">Perfil de análise</h1>
+              <h1 id="titulo-do-painel" tabindex="-1">Perfil de análise</h1>
               <p class="perfil-do-painel__resumo" id="resumo-do-painel"></p>
             </div>
           </div>
@@ -680,16 +685,16 @@
           aria-label="Indicadores da estimativa"
         >
           <div class="kpi-resumido" role="listitem">
-            <p>Ritmo Projetado</p>
+            <p id="rotulo-do-tempo-estimado">Tempo estimado para a meta</p>
+            <strong class="kpi" id="tempo-total-estimado">—</strong>
+          </div>
+          <div class="kpi-resumido" role="listitem">
+            <p>Ritmo projetado</p>
             <strong class="kpi" id="ritmo-projetado">—</strong>
           </div>
           <div class="kpi-resumido" role="listitem">
-            <p>Distância Média Histórica</p>
+            <p>Distância média histórica</p>
             <strong class="kpi" id="distancia-media-historica">—</strong>
-          </div>
-          <div class="kpi-resumido" role="listitem">
-            <p>Meta</p>
-            <strong class="kpi" id="distancia-da-meta">—</strong>
           </div>
         </div>
 
@@ -699,8 +704,7 @@
           aria-labelledby="titulo-da-ficha-da-meta"
         >
           <div class="cartao-do-painel__cabecalho">
-            <p class="etiqueta">Ficha de Análise</p>
-            <h2 id="titulo-da-ficha-da-meta">Meta da Próxima Corrida</h2>
+            <h2 id="titulo-da-ficha-da-meta">Meta da próxima corrida</h2>
           </div>
           <dl class="ficha-da-meta__dados">
             <div>
@@ -732,8 +736,7 @@
           aria-labelledby="titulo-do-historico"
         >
           <div class="cartao-do-painel__cabecalho">
-            <p class="etiqueta">Sua evolução</p>
-            <h2 id="titulo-do-historico">Evolução do Ritmo (Pace)</h2>
+            <h2 id="titulo-do-historico">Evolução do ritmo (pace)</h2>
             <p>Corridas anteriores em ordem cronológica.</p>
           </div>
           <div class="historico-de-ritmo__grafico">
@@ -749,7 +752,6 @@
           aria-labelledby="titulo-da-decisao"
         >
           <div class="cartao-do-painel__cabecalho">
-            <p class="etiqueta">Como calculamos</p>
             <h2 id="titulo-da-decisao">Método da estimativa</h2>
           </div>
           <dl class="decisao-da-estimativa__dados">
@@ -783,12 +785,9 @@
               </dd>
             </div>
             <div>
-              <dt>Tempo estimado para a meta</dt>
+              <dt>Base do tempo estimado</dt>
               <dd>
-                <span class="dado-de-corrida" id="tempo-total-estimado">—</span>
-                <small class="decisao-da-estimativa__detalhe-tecnico">
-                  Baseado no seu ritmo mais recente
-                </small>
+                <span id="base-do-tempo-estimado">—</span>
               </dd>
             </div>
           </dl>
@@ -848,10 +847,83 @@
       </div>
     </footer>
 
+    <!--
+      Versão dos módulos ES: URLs com ?v= nunca reaproveitam uma cópia antiga do
+      cache (navegador ou CDN do GitHub Pages), que misturava arquivos de
+      versões diferentes e quebrava o import. Ao alterar qualquer arquivo em
+      js/, troque o ?v= aqui (import map e script de entrada); o teste
+      tests/carregamento-da-pagina.test.js valida a consistência.
+    -->
+    <script type="importmap">
+      {
+        "imports": {
+        "./js/apresentacao-da-estimativa.js": "./js/apresentacao-da-estimativa.js?v=2026-12-05.3",
+        "./js/campos-da-planilha-de-tempos.js": "./js/campos-da-planilha-de-tempos.js?v=2026-12-05.3",
+        "./js/captura-da-ficha-de-analise.js": "./js/captura-da-ficha-de-analise.js?v=2026-12-05.3",
+        "./js/estimativa-de-ritmo.js": "./js/estimativa-de-ritmo.js?v=2026-12-05.3",
+        "./js/exportacao-da-ficha-de-analise.js": "./js/exportacao-da-ficha-de-analise.js?v=2026-12-05.3",
+        "./js/extracao-de-corridas.js": "./js/extracao-de-corridas.js?v=2026-12-05.3",
+        "./js/ficha-de-analise-exportavel.js": "./js/ficha-de-analise-exportavel.js?v=2026-12-05.3",
+        "./js/historico-de-ritmo.js": "./js/historico-de-ritmo.js?v=2026-12-05.3",
+        "./js/iniciais-do-atleta.js": "./js/iniciais-do-atleta.js?v=2026-12-05.3",
+        "./js/meta-da-proxima-corrida.js": "./js/meta-da-proxima-corrida.js?v=2026-12-05.3",
+        "./js/ritmo-pace.js": "./js/ritmo-pace.js?v=2026-12-05.3",
+        "./js/tempo-da-corrida.js": "./js/tempo-da-corrida.js?v=2026-12-05.3",
+        "./js/validacao-de-arquivos.js": "./js/validacao-de-arquivos.js?v=2026-12-05.3"
+        }
+      }
+    </script>
     <script src="assets/vendor/sheetjs/xlsx.full.min.js"></script>
     <script src="assets/vendor/chartjs/chart.umd.min.js"></script>
     <script src="assets/vendor/html2canvas/html2canvas.min.js"></script>
     <script src="assets/vendor/jspdf/jspdf.umd.min.js"></script>
-    <script type="module" src="js/tk01.js"></script>
+    <script>
+      if (location.protocol === "file:") {
+        document.querySelector("#aviso-de-abertura").hidden = false;
+      }
+
+      // Se os módulos não carregarem por completo (cache antigo, MIME errado,
+      // erro de script), o formulário ficaria "morto" e o envio recarregaria a
+      // página sem dizer nada. Aqui o motivo aparece na tela.
+      (function () {
+        var aviso = document.querySelector("#aviso-de-falha-de-carregamento");
+        var formulario = document.querySelector(
+          "#formulario-perfil-de-analise"
+        );
+        var detalhes = [];
+
+        function mostrarFalha() {
+          aviso.textContent =
+            "Os scripts da página não carregaram por completo, então o " +
+            "formulário não funciona. Recarregue ignorando o cache " +
+            "(Ctrl+Shift+R) e, se persistir, abra o console (F12)." +
+            (detalhes.length ? " Detalhe: " + detalhes.join(" | ") : "");
+          aviso.hidden = false;
+        }
+
+        window.addEventListener("error", function (evento) {
+          if (!window.__profileAnalyticsPronto) {
+            detalhes.push(evento.message || "erro ao carregar um script");
+          }
+        });
+
+        window.addEventListener("load", function () {
+          window.setTimeout(function () {
+            if (!window.__profileAnalyticsPronto) {
+              mostrarFalha();
+            }
+          }, 0);
+        });
+
+        formulario.addEventListener("submit", function (evento) {
+          if (!window.__profileAnalyticsPronto) {
+            evento.preventDefault();
+            mostrarFalha();
+            aviso.scrollIntoView();
+          }
+        });
+      })();
+    </script>
+    <script type="module" src="js/tk01.js?v=2026-12-05.3"></script>
   </body>
 </html>

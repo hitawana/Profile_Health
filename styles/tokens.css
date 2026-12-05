@@ -11,6 +11,8 @@
   --cor-surface: #fffdf8;
   --cor-support: #e7ddd0;
   --cor-divider: #c9bbaa;
+  /* Contorno de campos: contraste mínimo de 3:1 com a superfície (WCAG 1.4.11). */
+  --cor-borda-de-campo: #8a7a69;
   --cor-texto-primario: #1e1b18;
   --cor-texto-secundario: #5c5148;
   --cor-texto-sobre-accent: #ffffff;

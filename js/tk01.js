@@ -21,6 +21,7 @@ import {
   calcularRitmoProjetado,
 } from "./estimativa-de-ritmo.js";
 import {
+  apresentarBaseDoTempoEstimado,
   apresentarFormulaDaEstimativa,
   apresentarGatilhoDaEstimativa,
 } from "./apresentacao-da-estimativa.js";
@@ -36,8 +37,10 @@ import {
 import { formatarRitmoPace } from "./ritmo-pace.js";
 import {
   validarFotoDePerfil,
+  validarFotoDePerfilOpcional,
   validarPlanilhaDeTempos,
 } from "./validacao-de-arquivos.js";
+import { obterIniciaisDoAtleta } from "./iniciais-do-atleta.js";
 import {
   SELETOR_DA_FICHA_DE_ANALISE_EXPORTAVEL,
   validarFichaDeAnaliseExportavel,
@@ -91,9 +94,6 @@ const enviarPlanilhaPreenchida = document.querySelector(
 const textoEnvioPlanilha = document.querySelector(
   "#texto-envio-planilha",
 );
-const progressoDoEnvioDaPlanilha = document.querySelector(
-  "#progresso-do-envio-da-planilha",
-);
 const estadoEnvioPlanilha = document.querySelector(
   "#estado-envio-planilha",
 );
@@ -126,13 +126,17 @@ const toast = document.querySelector("#toast");
 const mensagemToast = document.querySelector("#mensagem-toast");
 const modalProcessando = document.querySelector("#modal-processando");
 const fotoDoPainel = document.querySelector("#foto-do-painel");
+const iniciaisDoPainel = document.querySelector("#iniciais-do-painel");
 const tituloDoPainel = document.querySelector("#titulo-do-painel");
 const resumoDoPainel = document.querySelector("#resumo-do-painel");
 const ritmoProjetado = document.querySelector("#ritmo-projetado");
 const distanciaMediaHistorica = document.querySelector(
   "#distancia-media-historica",
 );
-const distanciaDaMeta = document.querySelector("#distancia-da-meta");
+const baseDoTempoEstimado = document.querySelector("#base-do-tempo-estimado");
+const rotuloDoTempoEstimado = document.querySelector(
+  "#rotulo-do-tempo-estimado",
+);
 const margemDeTolerancia = document.querySelector(
   "#margem-de-tolerancia",
 );
@@ -170,14 +174,11 @@ const opcoesDeExportacao = document.querySelector("#opcoes-de-exportacao");
 const estadoDaExportacao = document.querySelector("#estado-da-exportacao");
 
 let temporizadorDoToast;
-let temporizadorDoEnvioDaPlanilha;
 let enderecoDaPreviewDaFoto;
 let numeroDaProximaCorrida = 1;
 let instanciaDoGraficoDoHistorico;
 let metaDaProximaCorridaAtual;
-let downloadDoTemplateConcluido = false;
 
-const DURACAO_DO_ENVIO_VISUAL_EM_MS = 900;
 
 const formatadorDeDistancia = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,
@@ -317,6 +318,7 @@ function criarSeletorDeTempo({
   gatilho = document.createElement("button"),
   identificador,
   identificadorDoErro,
+  permitirLimpar = false,
   textoDoGatilho,
   valorInicialInvalido = false,
 }) {
@@ -327,6 +329,8 @@ function criarSeletorDeTempo({
   const faixaDeSelecao = document.createElement("div");
   const colunas = document.createElement("div");
   const aplicarTempo = document.createElement("button");
+  const limparTempo = document.createElement("button");
+  const acoesDoSeletor = document.createElement("div");
   const identificadorDoPainel = `painel-${identificador}`;
 
   function criarColunaDoTempo(nome, valorMaximo) {
@@ -337,6 +341,28 @@ function criarSeletorDeTempo({
     const opcoesVisuais = [];
     let quadroDeAtualizacao;
     let temporizadorDoEncaixe;
+    let destinoDaRolagemProgramada;
+    let temporizadorDaRolagemProgramada;
+
+    // Enquanto a rolagem suave disparada por clique/teclado anima, os eventos
+    // de scroll não podem recalcular a seleção pela geometria: o valor
+    // escolhido é o do clique, não o de uma opção por onde a lista passa.
+    function encerrarRolagemProgramada() {
+      window.clearTimeout(temporizadorDaRolagemProgramada);
+      destinoDaRolagemProgramada = undefined;
+      delete lista.dataset.rolagemProgramada;
+    }
+
+    function iniciarRolagemProgramada(destino) {
+      window.clearTimeout(temporizadorDaRolagemProgramada);
+      destinoDaRolagemProgramada = destino;
+      lista.dataset.rolagemProgramada = "true";
+      // Rede de segurança para navegadores sem "scrollend": alinha e libera.
+      temporizadorDaRolagemProgramada = window.setTimeout(() => {
+        lista.scrollTop = destino;
+        encerrarRolagemProgramada();
+      }, 1000);
+    }
 
     function obterAlturaDaOpcao() {
       const opcao = lista.querySelector("[role='option']");
@@ -397,8 +423,10 @@ function criarSeletorDeTempo({
           comportamento === "smooth" &&
           typeof lista.scrollTo === "function"
         ) {
+          iniciarRolagemProgramada(destinoDaRolagem);
           lista.scrollTo({ behavior: comportamento, top: destinoDaRolagem });
         } else {
+          encerrarRolagemProgramada();
           lista.scrollTop = destinoDaRolagem;
         }
       }
@@ -409,6 +437,10 @@ function criarSeletorDeTempo({
     }
 
     function atualizarSelecaoPelaRolagem() {
+      if (destinoDaRolagemProgramada !== undefined) {
+        return;
+      }
+
       const limiteDaLista = lista.getBoundingClientRect();
       const centroDaLista = limiteDaLista.top + limiteDaLista.height / 2;
       let opcaoMaisProxima;
@@ -451,6 +483,7 @@ function criarSeletorDeTempo({
       }
 
       evento.preventDefault();
+      encerrarRolagemProgramada();
       lista.dataset.emRolagem = "true";
 
       const multiplicadorDoDeslocamento =
@@ -566,7 +599,19 @@ function criarSeletorDeTempo({
     titulo.addEventListener("wheel", rolarColunaPelaRoda, {
       passive: false,
     });
-    lista.addEventListener("scrollend", atualizarSelecaoPelaRolagem);
+    lista.addEventListener("scrollend", () => {
+      const chegouAoDestino =
+        destinoDaRolagemProgramada === undefined ||
+        Math.abs(lista.scrollTop - destinoDaRolagemProgramada) <= 2;
+
+      if (chegouAoDestino) {
+        encerrarRolagemProgramada();
+        atualizarSelecaoPelaRolagem();
+      }
+    });
+    lista.addEventListener("pointerdown", encerrarRolagemProgramada, {
+      passive: true,
+    });
 
     coluna.append(lista);
 
@@ -575,6 +620,9 @@ function criarSeletorDeTempo({
         selecionarValor(Number(lista.dataset.valorSelecionado), {
           rolar: true,
         });
+      },
+      redefinir() {
+        selecionarValor(0, { rolar: true });
       },
       coluna,
       lista,
@@ -633,7 +681,19 @@ function criarSeletorDeTempo({
   aplicarTempo.textContent = "Aplicar";
   aplicarTempo.disabled = valorInicialInvalido;
 
-  painel.append(cabecalhoDasColunas, janelaDoSeletor, aplicarTempo);
+  limparTempo.className = "seletor-de-tempo__limpar";
+  limparTempo.type = "button";
+  limparTempo.textContent = "Limpar";
+  acoesDoSeletor.className = permitirLimpar
+    ? "seletor-de-tempo__acoes seletor-de-tempo__acoes--com-limpar"
+    : "seletor-de-tempo__acoes";
+  acoesDoSeletor.append(aplicarTempo);
+
+  if (permitirLimpar) {
+    acoesDoSeletor.append(limparTempo);
+  }
+
+  painel.append(cabecalhoDasColunas, janelaDoSeletor, acoesDoSeletor);
   if (gatilho.isConnected) {
     gatilho.replaceWith(seletorDeTempo);
   }
@@ -665,6 +725,17 @@ function criarSeletorDeTempo({
   aplicarTempo.addEventListener("click", () => {
     gatilho.value = tempoSelecionado();
     gatilho.textContent = gatilho.value;
+    fecharSeletorDeTempo(seletorDeTempo, { devolverFoco: true });
+    aoAplicar(gatilho);
+  });
+
+  limparTempo.addEventListener("click", () => {
+    for (const colunaDoTempo of colunasDoTempo) {
+      colunaDoTempo.redefinir();
+    }
+
+    gatilho.value = "";
+    gatilho.textContent = textoDoGatilho;
     fecharSeletorDeTempo(seletorDeTempo, { devolverFoco: true });
     aoAplicar(gatilho);
   });
@@ -731,6 +802,7 @@ function configurarSeletorDoHorarioDaLargada() {
     gatilho,
     identificador: gatilho.id,
     identificadorDoErro,
+    permitirLimpar: true,
     textoDoGatilho: "Selecionar horário",
   });
 }
@@ -775,6 +847,11 @@ function preencherCamposManuais() {
   adicionarCorridaManual();
 }
 
+// Data digitada pela metade: o navegador devolve value vazio e marca badInput.
+function mensagemDeDataIncompleta(nomeDoCampo) {
+  return `Complete a ${nomeDoCampo} com dia, mês e ano.`;
+}
+
 function validarCampoDaCorridaManual(entrada) {
   const ehCampoDeTempoUnificado = entrada.matches(
     "[data-tempo-da-corrida]",
@@ -787,10 +864,14 @@ function validarCampoDaCorridaManual(entrada) {
   );
   const mensagem = ehCampoDeTempoUnificado
     ? validarTempoDaCorrida(entrada.value)
-    : validarValorDaColuna(campo, entrada.value, {
+    : entrada.validity.badInput
+      ? mensagemDeDataIncompleta(campo.nome)
+      : validarValorDaColuna(campo, entrada.value, {
         dataMaxima:
-          campo.nome === "Data da Corrida" ? obterDataAtualIso() : campo.maximo,
-      });
+            campo.nome === "Data da Corrida"
+              ? obterDataAtualIso()
+              : campo.maximo,
+        });
 
   return definirErro(entrada, elementoDoErro, mensagem);
 }
@@ -818,27 +899,14 @@ function concluirPassoDeEnvioDaPlanilha() {
 }
 
 function atualizarEstadoVisualDoEnvioDaPlanilha(arquivo, erro = "") {
-  window.clearTimeout(temporizadorDoEnvioDaPlanilha);
-  temporizadorDoEnvioDaPlanilha = undefined;
-  progressoDoEnvioDaPlanilha.hidden = true;
-  progressoDoEnvioDaPlanilha.removeAttribute("aria-valuenow");
-  progressoDoEnvioDaPlanilha.setAttribute(
-    "aria-valuetext",
-    "Aguardando envio",
-  );
-
-  if (downloadDoTemplateConcluido) {
-    ativarPassoDeEnvioDaPlanilha();
-  }
+  passoEnvioPlanilha.dataset.estado = "ativo";
 
   if (!arquivo) {
     controleDeEnvioDaPlanilha.dataset.estado = "vazio";
     nomeDaPlanilhaSelecionada.textContent = "Nenhum arquivo selecionado";
     textoEnvioPlanilha.textContent = "Selecionar arquivo";
-    estadoEnvioPlanilha.textContent = downloadDoTemplateConcluido
-      ? "Selecione um arquivo .xlsx."
-      : "Conclua o Passo 1 para selecionar o arquivo.";
-    enviarPlanilhaPreenchida.disabled = !downloadDoTemplateConcluido;
+    estadoEnvioPlanilha.textContent = "Selecione um arquivo .xlsx.";
+    enviarPlanilhaPreenchida.disabled = false;
     return;
   }
 
@@ -848,69 +916,26 @@ function atualizarEstadoVisualDoEnvioDaPlanilha(arquivo, erro = "") {
     controleDeEnvioDaPlanilha.dataset.estado = "erro";
     textoEnvioPlanilha.textContent = "Selecionar novamente";
     estadoEnvioPlanilha.textContent = "Selecione um arquivo .xlsx válido.";
-    enviarPlanilhaPreenchida.disabled = !downloadDoTemplateConcluido;
+    enviarPlanilhaPreenchida.disabled = false;
     return;
   }
 
+  // A leitura é feita no navegador: o arquivo válido já está pronto, sem envio.
   controleDeEnvioDaPlanilha.dataset.estado = "anexado";
-  textoEnvioPlanilha.textContent = downloadDoTemplateConcluido
-    ? "Enviar arquivo"
-    : "Conclua o Passo 1";
-  estadoEnvioPlanilha.textContent = downloadDoTemplateConcluido
-    ? "Arquivo anexado e pronto para enviar."
-    : "Arquivo anexado. Baixe o template para avançar.";
-  enviarPlanilhaPreenchida.disabled = !downloadDoTemplateConcluido;
+  textoEnvioPlanilha.textContent = "Trocar arquivo";
+  estadoEnvioPlanilha.textContent = "Arquivo pronto para a análise.";
+  enviarPlanilhaPreenchida.disabled = false;
+  concluirPassoDeEnvioDaPlanilha();
 }
 
 function concluirDownloadDoTemplate() {
-  downloadDoTemplateConcluido = true;
   textoDownloadTemplate.textContent = "Template baixado";
-  estadoDownloadTemplate.textContent = "Download concluído. Avance para o envio.";
+  estadoDownloadTemplate.textContent = "Download iniciado. Preencha e selecione o arquivo no Passo 2.";
   ativarPassoDeEnvioDaPlanilha();
 
   const arquivo = planilhaDeTempos.files[0];
   const erro = arquivo ? validarPlanilhaDeTempos(arquivo) : "";
   atualizarEstadoVisualDoEnvioDaPlanilha(arquivo, erro);
-}
-
-function iniciarEnvioVisualDaPlanilha() {
-  const arquivo = planilhaDeTempos.files[0];
-  const erro = validarPlanilhaDeTempos(arquivo);
-
-  if (erro || !downloadDoTemplateConcluido) {
-    definirErro(planilhaDeTempos, erroPlanilha, erro);
-
-    if (erro) {
-      mostrarToast(erro, "alert");
-    }
-
-    return;
-  }
-
-  controleDeEnvioDaPlanilha.dataset.estado = "enviando";
-  textoEnvioPlanilha.textContent = "Enviando...";
-  estadoEnvioPlanilha.textContent = "Enviando arquivo preenchido...";
-  enviarPlanilhaPreenchida.disabled = true;
-  progressoDoEnvioDaPlanilha.hidden = false;
-  progressoDoEnvioDaPlanilha.setAttribute("aria-valuenow", "0");
-  progressoDoEnvioDaPlanilha.setAttribute("aria-valuetext", "Enviando");
-
-  const movimentoReduzido = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
-  const duracaoDoEnvio = movimentoReduzido
-    ? 0
-    : DURACAO_DO_ENVIO_VISUAL_EM_MS;
-
-  temporizadorDoEnvioDaPlanilha = window.setTimeout(() => {
-    controleDeEnvioDaPlanilha.dataset.estado = "concluido";
-    textoEnvioPlanilha.textContent = "Concluído";
-    estadoEnvioPlanilha.textContent = "Arquivo pronto para análise.";
-    progressoDoEnvioDaPlanilha.setAttribute("aria-valuenow", "100");
-    progressoDoEnvioDaPlanilha.setAttribute("aria-valuetext", "Concluído");
-    progressoDoEnvioDaPlanilha.hidden = true;
-    concluirPassoDeEnvioDaPlanilha();
-  }, duracaoDoEnvio);
 }
 
 function mostrarToast(mensagem, tipo = "status") {
@@ -1011,10 +1036,11 @@ function validarCampoDaMetaDaProximaCorrida(entrada) {
   const elementoDoErro = document.querySelector(
     `#${entrada.getAttribute("aria-describedby")}`,
   );
-  const mensagem = validarValorDoCampoDaMetaDaProximaCorrida(
-    campo,
-    entrada.value,
-  );
+  const mensagem = entrada.validity?.badInput
+    ? mensagemDeDataIncompleta(campo.nome)
+    : validarValorDoCampoDaMetaDaProximaCorrida(campo, entrada.value, {
+        dataMinima: obterDataAtualIso(),
+      });
 
   return definirErro(entrada, elementoDoErro, mensagem);
 }
@@ -1041,7 +1067,9 @@ function obterMetaDaProximaCorridaInformada() {
     ]),
   );
 
-  return criarMetaDaProximaCorrida(valoresInformados);
+  return criarMetaDaProximaCorrida(valoresInformados, {
+    dataMinima: obterDataAtualIso(),
+  });
 }
 
 function obterLinhasDoPreenchimentoManual() {
@@ -1105,6 +1133,7 @@ function obterVisualizacaoDoDesignSystem() {
     espaco1: lerTokenNumerico("--espaco-1"),
     espaco2: lerTokenNumerico("--espaco-2"),
     espaco3: lerTokenNumerico("--espaco-3"),
+    espaco4: lerTokenNumerico("--espaco-4"),
     espaco5: lerTokenNumerico("--espaco-5"),
     fonteCorpo: tokens.getPropertyValue("--fonte-corpo").trim(),
     fonteDados: tokens.getPropertyValue("--fonte-dados").trim(),
@@ -1151,8 +1180,18 @@ function preencherPainelAnalitico(
     estimativa,
   );
 
-  fotoDoPainel.src = enderecoDaPreviewDaFoto;
-  fotoDoPainel.alt = `Foto de perfil de ${nomeOuApelido.value.trim()}`;
+  if (enderecoDaPreviewDaFoto) {
+    fotoDoPainel.src = enderecoDaPreviewDaFoto;
+    fotoDoPainel.alt = `Foto de perfil de ${nomeOuApelido.value.trim()}`;
+    fotoDoPainel.hidden = false;
+    iniciaisDoPainel.hidden = true;
+  } else {
+    fotoDoPainel.removeAttribute("src");
+    fotoDoPainel.alt = "";
+    fotoDoPainel.hidden = true;
+    iniciaisDoPainel.textContent = obterIniciaisDoAtleta(nomeOuApelido.value);
+    iniciaisDoPainel.hidden = false;
+  }
   tituloDoPainel.textContent = nomeOuApelido.value.trim();
   resumoDoPainel.textContent = `${quantidadeDeCorridas} ${
     quantidadeDeCorridas === 1 ? "corrida analisada" : "corridas analisadas"
@@ -1162,9 +1201,6 @@ function preencherPainelAnalitico(
   );
   distanciaMediaHistorica.textContent = formatarDistancia(
     estimativa.distanciaMediaHistoricaKm,
-  );
-  distanciaDaMeta.textContent = formatarDistancia(
-    estimativa.distanciaDaMetaKm,
   );
   margemDeTolerancia.textContent = `±${formatadorDePercentual.format(
     estimativa.margemDeTolerancia,
@@ -1177,6 +1213,12 @@ function preencherPainelAnalitico(
     apresentacaoDaFormula.detalheTecnico;
   tempoTotalEstimado.textContent = formatarTempoTotal(
     estimativa.tempoTotalEstimadoEmSegundos,
+  );
+  rotuloDoTempoEstimado.textContent = `Tempo estimado para ${formatarDistancia(
+    estimativa.distanciaDaMetaKm,
+  )}`;
+  baseDoTempoEstimado.textContent = apresentarBaseDoTempoEstimado(
+    estimativa.formulaAplicada,
   );
   fichaMetaNomeDaCorrida.textContent =
     metaDaProximaCorrida.nomeDaCorrida || "—";
@@ -1306,9 +1348,28 @@ function fecharModalDeProcessamento() {
   }
 }
 
+// Os limites de data são calculados na criação do campo; se a aba ficar
+// aberta por dias, "hoje" muda. Recalcula ao focar um campo de data e no envio.
+function atualizarLimitesDeDataDoFormulario() {
+  const hoje = obterDataAtualIso();
+  const dataDaMeta = document.querySelector("#meta-data");
+
+  for (const entrada of camposDaPlanilha.querySelectorAll(
+    'input[data-coluna-da-planilha="Data da Corrida"]',
+  )) {
+    entrada.max = hoje;
+  }
+
+  if (dataDaMeta) {
+    dataDaMeta.min = hoje;
+  }
+}
+
 function validarFormulario() {
+  atualizarLimitesDeDataDoFormulario();
+
   const erroDoNome = validarNomeOuApelido();
-  const erroDaFoto = validarFotoDePerfil(fotoDePerfil.files[0]);
+  const erroDaFoto = validarFotoDePerfilOpcional(fotoDePerfil.files[0]);
   const manualAtivo = fonteDeDadosSelecionada() === "preenchimento-manual";
   const validacaoManual = manualAtivo
     ? validarPreenchimentoManual()
@@ -1376,20 +1437,54 @@ camposDaPlanilha.addEventListener("input", (evento) => {
   }
 });
 
+formulario.addEventListener("focusin", (evento) => {
+  if (evento.target.type === "date") {
+    atualizarLimitesDeDataDoFormulario();
+  }
+});
+
+// Zera a seleção ao abrir o seletor de arquivos: escolher de novo o MESMO
+// arquivo (já corrigido) dispara "change" e relê o conteúdo atual, em vez de
+// manter um erro antigo ou uma cópia desatualizada.
+fotoDePerfil.addEventListener("click", () => {
+  fotoDePerfil.value = "";
+});
+
+fotoDePerfil.addEventListener("cancel", () => {
+  if (!fotoDePerfil.files.length) {
+    definirErro(fotoDePerfil, erroFoto, "");
+    atualizarPreviewDaFoto(undefined);
+  }
+});
+
+planilhaDeTempos.addEventListener("click", () => {
+  planilhaDeTempos.value = "";
+});
+
+planilhaDeTempos.addEventListener("cancel", () => {
+  if (!planilhaDeTempos.files.length) {
+    definirErro(planilhaDeTempos, erroPlanilha, "");
+    atualizarEstadoVisualDoEnvioDaPlanilha(undefined);
+  }
+});
+
 fotoDePerfil.addEventListener("change", () => {
   const arquivo = fotoDePerfil.files[0];
-  const erro = validarFotoDePerfil(arquivo);
+  const erro = validarFotoDePerfilOpcional(arquivo);
 
   definirErro(fotoDePerfil, erroFoto, erro);
   atualizarPreviewDaFoto(arquivo);
 
   if (erro) {
+    // A foto é opcional: descarta o arquivo recusado para não travar a análise.
+    fotoDePerfil.value = "";
     mostrarToast(erro, "alert");
   }
 });
 
 previewFotoImagem.addEventListener("error", () => {
   limparPreviewDaFoto();
+  fotoDePerfil.value = "";
   definirErro(
     fotoDePerfil,
     erroFoto,
@@ -1416,15 +1511,7 @@ baixarTemplateDeCorridas.addEventListener("click", () => {
 });
 
 enviarPlanilhaPreenchida.addEventListener("click", () => {
-  const arquivo = planilhaDeTempos.files[0];
-  const erro = arquivo ? validarPlanilhaDeTempos(arquivo) : "";
-
-  if (!arquivo || erro) {
-    planilhaDeTempos.click();
-    return;
-  }
-
-  iniciarEnvioVisualDaPlanilha();
+  planilhaDeTempos.click();
 });
 
 planilhaDeTempos.addEventListener("change", () => {
@@ -1528,11 +1615,12 @@ formulario.addEventListener("submit", async (evento) => {
 
     const corridasExtraidas = await extrairCorridasInformadas();
 
-    console.log("Array de corridas extraído:", corridasExtraidas);
+    // O próprio painel confirma o sucesso ("N corridas analisadas").
     exibirPainelAnalitico(corridasExtraidas, metaDaProximaCorrida);
-    mostrarToast(
-      `${corridasExtraidas.length} corrida(s) analisada(s) com sucesso.`,
-    );
+
+    // Com o modal aberto o resto da página é inerte: fechar antes de focar.
+    fecharModalDeProcessamento();
+    tituloDoPainel.focus({ preventScroll: true });
   } catch (erro) {
     const mensagem =
       erro instanceof Error
@@ -1541,6 +1629,8 @@ formulario.addEventListener("submit", async (evento) => {
     const preenchimentoManualAtivo =
       fonteDeDadosSelecionada() === "preenchimento-manual";
 
+    // O modal torna a página inerte: sem fechá-lo antes, focus() não surte efeito.
+    fecharModalDeProcessamento();
     exibirTelaDeEntrada();
 
     if (preenchimentoManualAtivo) {
@@ -1562,3 +1652,5 @@ preencherCamposManuais();
 alternarFonteDeDados();
 atualizarEstadoVisualDoEnvioDaPlanilha();
 
+// Sinaliza ao index.html que todos os módulos carregaram e o formulário está ativo.
+window.__profileAnalyticsPronto = true;

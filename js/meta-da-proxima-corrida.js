@@ -1,3 +1,6 @@
+export const DISTANCIA_MINIMA_DA_META_KM = 0.1;
+export const DISTANCIA_MAXIMA_DA_META_KM = 1000;
+
 export const CAMPOS_DA_META_DA_PROXIMA_CORRIDA = Object.freeze([
   Object.freeze({
     chave: "nomeDaCorrida",
@@ -29,6 +32,8 @@ export const CAMPOS_DA_META_DA_PROXIMA_CORRIDA = Object.freeze([
     chave: "distanciaKm",
     minimo: 0,
     minimoExclusivo: true,
+    minimoRealista: DISTANCIA_MINIMA_DA_META_KM,
+    maximo: DISTANCIA_MAXIMA_DA_META_KM,
     nome: "Distância (km)",
     obrigatorio: true,
     tipo: "number",
@@ -56,7 +61,15 @@ function dataEhValida(valor) {
   );
 }
 
-export function validarValorDoCampoDaMetaDaProximaCorrida(campo, valor) {
+/**
+ * `dataMinima` é opcional: a interface passa a data de hoje para que a
+ * "próxima" corrida não fique no passado; sem ela vale só o limite do campo.
+ */
+export function validarValorDoCampoDaMetaDaProximaCorrida(
+  campo,
+  valor,
+  { dataMinima = campo.minimo } = {},
+) {
   if (estaVazio(valor)) {
     return campo.obrigatorio ? `Preencha o campo ${campo.nome}.` : "";
   }
@@ -68,6 +81,10 @@ export function validarValorDoCampoDaMetaDaProximaCorrida(campo, valor) {
 
     if (valor < campo.minimo || valor > campo.maximo) {
       return "Data deve estar entre 01/01/2000 e 31/12/2099.";
+    }
+
+    if (valor < dataMinima) {
+      return "A Data da próxima corrida não pode ser anterior a hoje.";
     }
   }
 
@@ -85,16 +102,24 @@ export function validarValorDoCampoDaMetaDaProximaCorrida(campo, valor) {
     if (campo.minimoExclusivo && numero <= campo.minimo) {
       return `${campo.nome} deve ser maior que ${campo.minimo}.`;
     }
+
+    if (
+      (campo.minimoRealista !== undefined && numero < campo.minimoRealista) ||
+      (campo.maximo !== undefined && numero > campo.maximo)
+    ) {
+      return `${campo.nome} deve estar entre 0,1 e 1000 km.`;
+    }
   }
 
   return "";
 }
 
-export function criarMetaDaProximaCorrida(valoresInformados) {
+export function criarMetaDaProximaCorrida(valoresInformados, opcoes = {}) {
   for (const campo of CAMPOS_DA_META_DA_PROXIMA_CORRIDA) {
     const mensagem = validarValorDoCampoDaMetaDaProximaCorrida(
       campo,
       valoresInformados[campo.chave],
+      opcoes,
     );
 
     if (mensagem) {

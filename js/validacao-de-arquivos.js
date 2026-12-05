@@ -1,4 +1,10 @@
 export const LIMITE_DE_ARQUIVO_EM_BYTES = 2 * 1024 * 1024;
+export const TIPOS_DE_IMAGEM_DA_FOTO = Object.freeze([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
 
 function validarPresencaETamanho(arquivo, nomeDoArquivo) {
   if (!arquivo) {
@@ -23,11 +29,19 @@ export function validarFotoDePerfil(arquivo) {
     return erroBasico;
   }
 
-  if (!arquivo.type.startsWith("image/")) {
-    return "Selecione um arquivo de imagem para a foto de perfil.";
+  if (!TIPOS_DE_IMAGEM_DA_FOTO.includes(arquivo.type)) {
+    return "Selecione um arquivo de imagem JPEG, PNG, WebP ou GIF para a foto de perfil.";
   }
 
   return "";
+}
+
+/**
+ * A foto é opcional: sem arquivo não há erro, e a Ficha usa as iniciais.
+ * Quando um arquivo é escolhido, valem as mesmas regras da foto de perfil.
+ */
+export function validarFotoDePerfilOpcional(arquivo) {
+  return arquivo ? validarFotoDePerfil(arquivo) : "";
 }
 
 export function validarPlanilhaDeTempos(arquivo) {

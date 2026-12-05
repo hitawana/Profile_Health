@@ -1,3 +1,4 @@
+import { obterDataAtualIso } from "./campos-da-planilha-de-tempos.js";
 import { calcularRitmoPace } from "./ritmo-pace.js";
 
 export const COLUNAS_DA_PLANILHA_DE_CORRIDAS = Object.freeze([
@@ -10,6 +11,8 @@ export const COLUNAS_DA_PLANILHA_DE_CORRIDAS = Object.freeze([
 ]);
 
 const PRIMEIRA_LINHA_DE_DADOS = 6;
+const DISTANCIA_MAXIMA_DA_CORRIDA_KM = 1000;
+const DATA_MINIMA_DA_CORRIDA = "2000-01-01";
 
 export class ErroDeExtracaoDeCorridas extends Error {
   constructor(mensagem) {
@@ -41,11 +44,13 @@ function criarDataDaCorridaIso(ano, mes, dia) {
 }
 
 function normalizarDataDaCorrida(valor, bibliotecaSheetJS) {
+  // Com cellDates, o SheetJS cria a data à meia-noite do fuso local; ler em
+  // UTC atrasava um dia em fusos a leste de Greenwich (ex.: Lisboa no verão).
   if (valor instanceof Date && !Number.isNaN(valor.getTime())) {
     return criarDataDaCorridaIso(
-      valor.getUTCFullYear(),
-      valor.getUTCMonth() + 1,
-      valor.getUTCDate(),
+      valor.getFullYear(),
+      valor.getMonth() + 1,
+      valor.getDate(),
     );
   }
 
@@ -152,12 +157,41 @@ function validarCabecalhoDaPlanilha(linhasDaPlanilha) {
   }
 }
 
-function extrairCorridaDaLinha(linha, linhaDaPlanilha, bibliotecaSheetJS) {
+// A linha 4 do template é só o exemplo e a leitura começa na linha 6. Dados
+// digitados na linha 5 seriam descartados em silêncio, então avisamos.
+function validarLinhaReservadaAntesDosDados(linhasDaPlanilha) {
+  const linhaReservada = PRIMEIRA_LINHA_DE_DADOS - 1;
+
+  if (!linhaDaCorridaEstaVazia(linhasDaPlanilha[linhaReservada - 1])) {
+    throw new ErroDeExtracaoDeCorridas(
+      `Linha ${linhaReservada}: há dados antes da linha ${PRIMEIRA_LINHA_DE_DADOS}, de onde a leitura começa. Mova a corrida para a linha ${PRIMEIRA_LINHA_DE_DADOS} ou abaixo (a linha 4 é só o exemplo).`,
+    );
+  }
+}
+
+function extrairCorridaDaLinha(
+  linha,
+  linhaDaPlanilha,
+  bibliotecaSheetJS,
+  dataMaxima,
+) {
   const dataDaCorrida = normalizarDataDaCorrida(linha[0], bibliotecaSheetJS);
 
   if (!dataDaCorrida) {
     throw new ErroDeExtracaoDeCorridas(
       `Linha ${linhaDaPlanilha}: Data da Corrida inválida.`,
+    );
+  }
+
+  if (dataDaCorrida < DATA_MINIMA_DA_CORRIDA) {
+    throw new ErroDeExtracaoDeCorridas(
+      `Linha ${linhaDaPlanilha}: Data da Corrida deve ser a partir de 01/01/2000.`,
+    );
+  }
+
+  if (dataDaCorrida > dataMaxima) {
+    throw new ErroDeExtracaoDeCorridas(
+      `Linha ${linhaDaPlanilha}: Data da Corrida não pode ser futura.`,
     );
   }
 
@@ -173,6 +207,12 @@ function extrairCorridaDaLinha(linha, linhaDaPlanilha, bibliotecaSheetJS) {
   if (distanciaDaCorridaKm <= 0) {
     throw new ErroDeExtracaoDeCorridas(
       `Linha ${linhaDaPlanilha}: Distância (km) deve ser maior que zero.`,
+    );
+  }
+
+  if (distanciaDaCorridaKm > DISTANCIA_MAXIMA_DA_CORRIDA_KM) {
+    throw new ErroDeExtracaoDeCorridas(
+      `Linha ${linhaDaPlanilha}: Distância (km) deve ser no máximo ${DISTANCIA_MAXIMA_DA_CORRIDA_KM}.`,
     );
   }
 
@@ -220,8 +260,10 @@ function extrairCorridaDaLinha(linha, linhaDaPlanilha, bibliotecaSheetJS) {
 export function extrairCorridasDasLinhasDaPlanilha(
   linhasDaPlanilha,
   bibliotecaSheetJS,
+  { dataMaxima = obterDataAtualIso() } = {},
 ) {
   validarCabecalhoDaPlanilha(linhasDaPlanilha);
+  validarLinhaReservadaAntesDosDados(linhasDaPlanilha);
 
   const corridasExtraidas = [];
   const linhasDeDados = linhasDaPlanilha.slice(PRIMEIRA_LINHA_DE_DADOS - 1);
@@ -236,6 +278,7 @@ export function extrairCorridasDasLinhasDaPlanilha(
         linha,
         PRIMEIRA_LINHA_DE_DADOS + indice,
         bibliotecaSheetJS,
+        dataMaxima,
       ),
     );
   }
@@ -247,6 +290,31 @@ export function extrairCorridasDasLinhasDaPlanilha(
   }
 
   return Object.freeze(corridasExtraidas);
+}
+
+// O sheet_to_json começa na dimensão gravada no arquivo (ex.: "A2:F6" quando a
+// linha 1 está vazia). Aí o índice 0 deixaria de ser a linha 1 e o cabeçalho
+// seria procurado na linha errada. Forçamos o início em A1 para que o índice
+// do array continue sendo sempre "linha da planilha - 1".
+export function obterOpcaoDeIntervaloDesdeA1(abaDaPlanilha, utilitariosSheetJS) {
+  const referencia = abaDaPlanilha?.["!ref"];
+
+  if (
+    !referencia ||
+    typeof utilitariosSheetJS?.decode_range !== "function" ||
+    typeof utilitariosSheetJS?.encode_range !== "function"
+  ) {
+    return {};
+  }
+
+  const intervalo = utilitariosSheetJS.decode_range(referencia);
+
+  return {
+    range: utilitariosSheetJS.encode_range({
+      s: { c: 0, r: 0 },
+      e: { c: intervalo.e.c, r: intervalo.e.r },
+    }),
+  };
 }
 
 export async function extrairCorridasDaPlanilha(
@@ -273,12 +341,14 @@ export async function extrairCorridasDaPlanilha(
       );
     }
 
+    const abaDaPlanilha = pastaDeTrabalho.Sheets[nomeDaPrimeiraPlanilha];
     const linhasDaPlanilha = bibliotecaSheetJS.utils.sheet_to_json(
-      pastaDeTrabalho.Sheets[nomeDaPrimeiraPlanilha],
+      abaDaPlanilha,
       {
         defval: null,
         header: 1,
         raw: true,
+        ...obterOpcaoDeIntervaloDesdeA1(abaDaPlanilha, bibliotecaSheetJS.utils),
       },
     );
 
@@ -289,6 +359,12 @@ export async function extrairCorridasDaPlanilha(
   } catch (erro) {
     if (erro instanceof ErroDeExtracaoDeCorridas) {
       throw erro;
+    }
+
+    if (erro?.name === "NotReadableError" || erro?.name === "NotFoundError") {
+      throw new ErroDeExtracaoDeCorridas(
+        "Não foi possível ler o arquivo. Se você o alterou ou moveu depois de selecionar, selecione-o novamente.",
+      );
     }
 
     throw new ErroDeExtracaoDeCorridas(

@@ -30,6 +30,7 @@ export const CAMPOS_DA_PLANILHA_DE_TEMPOS = Object.freeze([
     obrigatorio: true,
     minimo: 0,
     minimoExclusivo: true,
+    maximo: 1000,
     passo: "any",
   }),
   Object.freeze({

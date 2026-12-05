@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   LIMITE_DE_ARQUIVO_EM_BYTES,
   validarFotoDePerfil,
+  validarFotoDePerfilOpcional,
   validarPlanilhaDeTempos,
 } from "../js/validacao-de-arquivos.js";
 
@@ -52,6 +53,22 @@ test("rejeita foto ausente, vazia, acima do limite ou sem tipo de imagem", () =>
   );
 });
 
+test("aceita só formatos de foto que o navegador renderiza com segurança", () => {
+  for (const tipo of ["image/jpeg", "image/png", "image/webp", "image/gif"]) {
+    assert.equal(
+      validarFotoDePerfil(criarArquivo({ nome: "perfil", tipo })),
+      "",
+    );
+  }
+
+  for (const tipo of ["image/svg+xml", "image/tiff", ""]) {
+    assert.match(
+      validarFotoDePerfil(criarArquivo({ nome: "perfil", tipo })),
+      /JPEG, PNG, WebP ou GIF/,
+    );
+  }
+});
+
 test("aceita planilha de tempos .xlsx com até 2 MB", () => {
   const planilha = criarArquivo({
     nome: "tempos.XLSX",
@@ -84,3 +101,20 @@ test("rejeita planilha ausente, vazia, acima do limite ou fora de .xlsx", () => 
   );
 });
 
+
+test("aceita ausência da foto de perfil opcional, mas valida o arquivo escolhido", () => {
+  assert.equal(validarFotoDePerfilOpcional(), "");
+  assert.equal(validarFotoDePerfilOpcional(undefined), "");
+  assert.equal(
+    validarFotoDePerfilOpcional(
+      criarArquivo({ nome: "perfil.png", tipo: "image/png" }),
+    ),
+    "",
+  );
+  assert.match(
+    validarFotoDePerfilOpcional(
+      criarArquivo({ nome: "perfil.txt", tipo: "text/plain" }),
+    ),
+    /imagem/,
+  );
+});

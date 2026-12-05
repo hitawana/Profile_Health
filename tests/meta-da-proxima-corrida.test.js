@@ -84,6 +84,47 @@ test("valida Data, Horário da Largada e Distância da Meta", () => {
   );
 });
 
+test("recusa Distância da Meta fora do intervalo plausível", () => {
+  const campo = camposPorChave.get("distanciaKm");
+
+  assert.equal(validarValorDoCampoDaMetaDaProximaCorrida(campo, "0.1"), "");
+  assert.equal(validarValorDoCampoDaMetaDaProximaCorrida(campo, "1000"), "");
+  assert.match(
+    validarValorDoCampoDaMetaDaProximaCorrida(campo, "0.0001"),
+    /entre 0,1 e 1000/,
+  );
+  assert.match(
+    validarValorDoCampoDaMetaDaProximaCorrida(campo, "99999"),
+    /entre 0,1 e 1000/,
+  );
+});
+
+test("recusa Data da Meta anterior a hoje quando a interface informa o mínimo", () => {
+  const campo = camposPorChave.get("data");
+
+  assert.equal(validarValorDoCampoDaMetaDaProximaCorrida(campo, "2020-01-01"), "");
+  assert.match(
+    validarValorDoCampoDaMetaDaProximaCorrida(campo, "2020-01-01", {
+      dataMinima: "2026-12-05",
+    }),
+    /anterior a hoje/,
+  );
+  assert.equal(
+    validarValorDoCampoDaMetaDaProximaCorrida(campo, "2026-12-05", {
+      dataMinima: "2026-12-05",
+    }),
+    "",
+  );
+  assert.throws(
+    () =>
+      criarMetaDaProximaCorrida(
+        { data: "2020-01-01", distanciaKm: "5" },
+        { dataMinima: "2026-12-05" },
+      ),
+    /anterior a hoje/,
+  );
+});
+
 test("cria a Meta da Próxima Corrida com a Distância numérica", () => {
   assert.deepEqual(
     criarMetaDaProximaCorrida({

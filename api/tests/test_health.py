@@ -26,6 +26,15 @@ def test_documentacao_descreve_o_upload_binario_do_xlsx(cliente):
     assert "application/octet-stream" in tipos
 
 
+def test_raiz_redireciona_para_a_documentacao(cliente):
+    resposta = cliente.get("/", follow_redirects=False)
+
+    assert resposta.status_code == 307
+    assert resposta.headers["location"] == "/docs"
+    assert cliente.get("/").status_code == 200
+    assert "/" not in cliente.get("/openapi.json").json()["paths"]
+
+
 def test_data_atual_segue_o_fuso_de_sao_paulo():
     from datetime import date, datetime, timezone
 

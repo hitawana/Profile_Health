@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from analytics import configuracao
 from analytics.erros import ErroDaApi
 from analytics.esquemas import Erro, Saude
 
 roteador = APIRouter()
+
+
+@roteador.get("/", include_in_schema=False)
+def ir_para_a_documentacao() -> RedirectResponse:
+    # A raiz não tem conteúdo próprio: quem abre a URL da API cai em /docs.
+    return RedirectResponse("/docs", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
 
 @roteador.get(

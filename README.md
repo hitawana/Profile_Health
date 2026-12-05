@@ -95,10 +95,11 @@ pytest
 - A Equação de Riegel é aplicada sobre o tempo médio e a distância média do histórico, que não correspondem a uma prova real de referência.
 - A WMA pondera as corridas pela posição na ordem cronológica, não pela distância entre as datas.
 - A precisão das estimativas ainda não foi medida com dados reais. Backtest com dados sintéticos ficou fora do sprint: não mediria acurácia real.
-- Quando a API (`api/`) for publicada no Render (plano grátis), a primeira chamada após ~15 min parada sofre *cold start* de ~1 min.
+- A API em produção roda no plano grátis do Render: a primeira chamada após ~15 min parada sofre *cold start* (de ~20 s a ~1 min).
 
 ## API (FastAPI)
 
+- Em produção: https://profile-health-api.onrender.com (documentação interativa em https://profile-health-api.onrender.com/docs; a raiz redireciona para lá).
 - Front-end permanece na raiz (GitHub Pages); a API vive em `api/` de forma independente.
 - Motor de análise *stateless* documentado em `/docs`, com os endpoints `GET /health`, `GET /template`, `POST /planilhas/validar` e `POST /analises` — nenhum dado ou arquivo enviado é gravado em disco.
 - Paridade exata JS × Python verificada por casos compartilhados em `api/tests/paridade/casos.json`, executados no CI junto aos testes do front-end.
@@ -107,6 +108,7 @@ pytest
 ## Decisões técnicas
 
 - Métrica de uso real com GoatCounter: contagem de visitas anônima, sem cookie e sem eventos com dados pessoais (nada do formulário, da planilha ou da foto é enviado). O script fica no fim do `index.html` e é carregado com `async`, sem atrasar a página.
+- Dependências do front-end (versões, fontes e integridade das bibliotecas vendorizadas) estão documentadas em [`docs/dependencias-front.md`](docs/dependencias-front.md).
 
 ## Versão dos módulos
 

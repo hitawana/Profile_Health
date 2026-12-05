@@ -1,7 +1,9 @@
 # Profile Analytics — dependências client-side
 #
-# Este projeto usa Vanilla JavaScript, sem Python, npm ou etapa de build.
-# Este arquivo é um manifesto informativo; não deve ser executado com pip.
+# O front-end (raiz do repositório, publicado no GitHub Pages) usa Vanilla
+# JavaScript, sem npm nem etapa de build. A API de análise (pasta api/,
+# planejada) será Python e terá seu próprio requirements em api/.
+# Este arquivo é um manifesto informativo do front-end; não executar com pip.
 
 # OBRIGATÓRIAS — Etapa 1: Extração de Dados
 SheetJS CE (pacote: xlsx) @ 0.20.3
@@ -50,7 +52,6 @@ jsPDF @ 4.2.1
 
 # RECURSOS NATIVOS DO NAVEGADOR — nenhuma instalação necessária
 # File / ArrayBuffer: entrada client-side da planilha.
-# console.log: validação temporária do array de corridas extraído.
 # ES Modules: organização da extração, histórico e estimativa.
 # Canvas / Canvas.toBlob / Blob / URL: geração e download do JPEG e do PDF.
 # File / navigator.share / navigator.canShare: compartilhamento da Ficha pela

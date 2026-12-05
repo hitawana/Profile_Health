@@ -175,7 +175,6 @@ let enderecoDaPreviewDaFoto;
 let numeroDaProximaCorrida = 1;
 let instanciaDoGraficoDoHistorico;
 let metaDaProximaCorridaAtual;
-let downloadDoTemplateConcluido = false;
 
 const DURACAO_DO_ENVIO_VISUAL_EM_MS = 900;
 
@@ -827,18 +826,12 @@ function atualizarEstadoVisualDoEnvioDaPlanilha(arquivo, erro = "") {
     "Aguardando envio",
   );
 
-  if (downloadDoTemplateConcluido) {
-    ativarPassoDeEnvioDaPlanilha();
-  }
-
   if (!arquivo) {
     controleDeEnvioDaPlanilha.dataset.estado = "vazio";
     nomeDaPlanilhaSelecionada.textContent = "Nenhum arquivo selecionado";
     textoEnvioPlanilha.textContent = "Selecionar arquivo";
-    estadoEnvioPlanilha.textContent = downloadDoTemplateConcluido
-      ? "Selecione um arquivo .xlsx."
-      : "Conclua o Passo 1 para selecionar o arquivo.";
-    enviarPlanilhaPreenchida.disabled = !downloadDoTemplateConcluido;
+    estadoEnvioPlanilha.textContent = "Selecione um arquivo .xlsx.";
+    enviarPlanilhaPreenchida.disabled = false;
     return;
   }
 
@@ -848,22 +841,17 @@ function atualizarEstadoVisualDoEnvioDaPlanilha(arquivo, erro = "") {
     controleDeEnvioDaPlanilha.dataset.estado = "erro";
     textoEnvioPlanilha.textContent = "Selecionar novamente";
     estadoEnvioPlanilha.textContent = "Selecione um arquivo .xlsx válido.";
-    enviarPlanilhaPreenchida.disabled = !downloadDoTemplateConcluido;
+    enviarPlanilhaPreenchida.disabled = false;
     return;
   }
 
   controleDeEnvioDaPlanilha.dataset.estado = "anexado";
-  textoEnvioPlanilha.textContent = downloadDoTemplateConcluido
-    ? "Enviar arquivo"
-    : "Conclua o Passo 1";
-  estadoEnvioPlanilha.textContent = downloadDoTemplateConcluido
-    ? "Arquivo anexado e pronto para enviar."
-    : "Arquivo anexado. Baixe o template para avançar.";
-  enviarPlanilhaPreenchida.disabled = !downloadDoTemplateConcluido;
+  textoEnvioPlanilha.textContent = "Enviar arquivo";
+  estadoEnvioPlanilha.textContent = "Arquivo anexado e pronto para enviar.";
+  enviarPlanilhaPreenchida.disabled = false;
 }
 
 function concluirDownloadDoTemplate() {
-  downloadDoTemplateConcluido = true;
   textoDownloadTemplate.textContent = "Template baixado";
   estadoDownloadTemplate.textContent = "Download concluído. Avance para o envio.";
   ativarPassoDeEnvioDaPlanilha();
@@ -877,13 +865,9 @@ function iniciarEnvioVisualDaPlanilha() {
   const arquivo = planilhaDeTempos.files[0];
   const erro = validarPlanilhaDeTempos(arquivo);
 
-  if (erro || !downloadDoTemplateConcluido) {
+  if (erro) {
     definirErro(planilhaDeTempos, erroPlanilha, erro);
-
-    if (erro) {
-      mostrarToast(erro, "alert");
-    }
-
+    mostrarToast(erro, "alert");
     return;
   }
 

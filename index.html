@@ -306,14 +306,14 @@
                   id="estado-download-template"
                   aria-live="polite"
                 >
-                  Pronto para baixar.
+                  Já tem a planilha preenchida? Siga direto para o Passo 2.
                 </p>
               </article>
 
               <article
                 class="passo-da-planilha"
                 id="passo-envio-planilha"
-                data-estado="pendente"
+                data-estado="ativo"
               >
                 <p class="etiqueta">Passo 2</p>
                 <h3>Envie o arquivo preenchido</h3>
@@ -348,7 +348,6 @@
                     type="button"
                     aria-describedby="estado-envio-planilha"
                     aria-controls="planilha-de-tempos"
-                    disabled
                   >
                     <span class="acao-do-passo__icone" aria-hidden="true">
                       <svg
@@ -385,7 +384,7 @@
                     id="estado-envio-planilha"
                     aria-live="polite"
                   >
-                    Conclua o Passo 1 para selecionar o arquivo.
+                    Selecione um arquivo .xlsx.
                   </p>
                 </div>
 

@@ -1707,7 +1707,8 @@ input[type="radio"] {
 
   .boas-vindas__introducao {
     margin-bottom: var(--espaco-9);
-    padding-block: var(--espaco-9);
+    /* ~25% menos altura que o espaço-9 (96px → 72px). */
+    padding-block: calc(var(--espaco-9) * 0.75);
   }
 
   .ornamento-folhas {
@@ -1801,3 +1802,34 @@ input[type="radio"] {
   }
 }
 
+/* Celular: o nome do arquivo ganha linha própria, inteiro, acima do botão. */
+@media (max-width: 479.98px) {
+  .controle-de-envio,
+  .controle-de-envio[data-estado="enviando"],
+  .controle-de-envio[data-estado="concluido"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .arquivo-selecionado {
+    align-items: flex-start;
+    border-right: 1px solid var(--cor-support);
+    border-bottom: 0;
+    border-radius: var(--raio-grande) var(--raio-grande) 0 0;
+  }
+
+  .arquivo-selecionado span {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .acao-de-envio {
+    width: 100%;
+    border-radius: 0 0 var(--raio-grande) var(--raio-grande);
+  }
+
+  .controle-de-envio[data-estado="enviando"] .arquivo-selecionado,
+  .controle-de-envio[data-estado="concluido"] .arquivo-selecionado {
+    display: none;
+  }
+}

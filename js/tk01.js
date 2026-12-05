@@ -1227,6 +1227,12 @@ function preencherPainelAnalitico(
   fichaMetaHorario.textContent = formatarHorarioDaLargada(
     metaDaProximaCorrida.horarioDaLargada,
   );
+  // Sem horário, o "—" usa a fonte do corpo como os demais campos vazios;
+  // na fonte monoespaçada ele parecia um hífen.
+  fichaMetaHorario.classList.toggle(
+    "dado-de-corrida",
+    Boolean(metaDaProximaCorrida.horarioDaLargada),
+  );
   fichaMetaDistancia.textContent = formatarDistancia(
     metaDaProximaCorrida.distanciaKm,
   );

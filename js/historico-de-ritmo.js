@@ -10,6 +10,8 @@ const formatadorDaDataDaCorrida = new Intl.DateTimeFormat("pt-BR", {
 export const ROTULO_SEU_RITMO = "Seu ritmo";
 export const ROTULO_SUA_META = "Ritmo da meta";
 export const TEXTO_DO_CROSSOVER = "1ª vez no ritmo da meta";
+const LARGURA_MAXIMA_DO_CELULAR = 480;
+const MAXIMO_DE_MARCAS_NO_CELULAR = 5;
 
 export function ordenarCorridasPorData(corridasExtraidas) {
   return [...corridasExtraidas].sort((corridaA, corridaB) =>
@@ -32,10 +34,25 @@ export function obterTituloDoTooltipDoHistorico(corrida) {
 }
 
 export function obterIndiceDoPrimeiroCrossover(ritmos, metas) {
+  // Cruzamento real: um registro mais lento que a meta seguido de um que a
+  // alcança. Um histórico que já começa no ritmo da meta não tem cruzamento.
   return ritmos.findIndex((ritmo, indice) => {
-    const meta = metas[indice];
+    if (indice === 0) {
+      return false;
+    }
 
-    return Number.isFinite(ritmo) && Number.isFinite(meta) && ritmo <= meta;
+    const meta = metas[indice];
+    const ritmoAnterior = ritmos[indice - 1];
+    const metaAnterior = metas[indice - 1];
+
+    return (
+      Number.isFinite(ritmo) &&
+      Number.isFinite(meta) &&
+      Number.isFinite(ritmoAnterior) &&
+      Number.isFinite(metaAnterior) &&
+      ritmoAnterior > metaAnterior &&
+      ritmo <= meta
+    );
   });
 }
 
@@ -48,10 +65,9 @@ function pontoDoGraficoEhValido(ponto) {
 }
 
 /**
- * Localiza a PRIMEIRA vez em que o ritmo alcançou a meta. Se o histórico já
- * começa no ritmo da meta, o destaque fica no próprio primeiro registro; do
- * contrário, é interpolado o cruzamento entre o registro anterior (mais lento
- * que a meta) e o primeiro registro que a alcançou.
+ * Localiza a PRIMEIRA vez em que o ritmo cruzou a meta, interpolando entre o
+ * registro anterior (mais lento que a meta) e o primeiro que a alcançou. Sem
+ * cruzamento real (histórico que já começa no ritmo da meta), não marca nada.
  */
 export function calcularPontoInterpoladoDoCrossover({
   metas,
@@ -85,13 +101,7 @@ export function calcularPontoInterpoladoDoCrossover({
     pontoDoGraficoEhValido(pontoDaMetaAtual);
 
   if (!haRegistroAnteriorComparavel) {
-    return Object.freeze({
-      indiceAtual,
-      indiceAnterior: indiceAtual,
-      proporcao: 1,
-      x: pontoDoRitmoAtual.x,
-      y: pontoDoRitmoAtual.y,
-    });
+    return null;
   }
 
   const diferencaAtual = ritmos[indiceAtual] - metas[indiceAtual];
@@ -529,6 +539,18 @@ export function criarConfiguracaoDoHistoricoDeRitmo(
               family: visualizacaoDoDesignSystem.fonteDados,
             },
             padding: visualizacaoDoDesignSystem.espaco2,
+          },
+          afterBuildTicks(eixo) {
+            // No celular, no máximo 5 marcas no eixo Y.
+            if (eixo.chart.width < LARGURA_MAXIMA_DO_CELULAR &&
+              eixo.ticks.length > MAXIMO_DE_MARCAS_NO_CELULAR) {
+              const passo = Math.ceil(
+                (eixo.ticks.length - 1) / (MAXIMO_DE_MARCAS_NO_CELULAR - 1),
+              );
+              eixo.ticks = eixo.ticks.filter(
+                (_marca, indice) => indice % passo === 0,
+              );
+            }
           },
           title: {
             color: visualizacaoDoDesignSystem.corTextoSecundario,

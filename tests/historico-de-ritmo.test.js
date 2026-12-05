@@ -163,7 +163,11 @@ test("interpola o pixel exato do cruzamento entre dois registros", () => {
   assert.equal(ponto.y, 50);
 });
 
-test("marca o primeiro registro quando o histórico já começa na meta", () => {
+test("não marca cruzamento quando o histórico já começa na meta", () => {
+  assert.equal(
+    obterIndiceDoPrimeiroCrossover([290, 280, 270], [300, 300, 300]),
+    -1,
+  );
   const ponto = calcularPontoInterpoladoDoCrossover({
     metas: [344, 344, 344],
     pontosDasMetas: [
@@ -179,9 +183,9 @@ test("marca o primeiro registro quando o histórico já começa na meta", () => 
     ritmos: [336, 345, 331],
   });
 
-  assert.equal(ponto.indiceAtual, 0);
-  assert.equal(ponto.x, 0);
-  assert.equal(ponto.y, 70);
+  // 336 ≤ 344 no início, depois 345 > 344 e 331 ≤ 344: o cruzamento real é o 3º.
+  assert.equal(ponto.indiceAnterior, 1);
+  assert.equal(ponto.indiceAtual, 2);
 });
 
 test("não marca nada quando o ritmo nunca alcança a meta", () => {

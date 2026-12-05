@@ -94,3 +94,23 @@ test("declara o favicon da marca em 32, 16 e 180 px, com os arquivos no projeto"
     assert.equal(png.readUInt32BE(20), tamanho);
   }
 });
+
+test("rodapé lista Portfólio, LinkedIn e GitHub em nova aba, com aviso para leitor de tela", async () => {
+  const html = await readFile(new URL("index.html", raiz), "utf8");
+  const rodape = html.slice(html.indexOf('<footer class="rodape">'), html.indexOf("</footer>"));
+  const links = [...rodape.matchAll(/<a\s([^>]*)>\s*([^<]+)<span class="visualmente-oculto"> \(abre em nova aba\)<\/span>/g)];
+
+  assert.deepEqual(
+    links.map(([, atributos, texto]) => [texto.trim(), /href="([^"]+)"/.exec(atributos)[1]]),
+    [
+      ["Portfólio", "https://hitawana.com"],
+      ["LinkedIn", "https://www.linkedin.com/in/hitawana/"],
+      ["GitHub", "https://github.com/hitawana"],
+    ],
+  );
+  for (const [, atributos] of links) {
+    assert.match(atributos, /target="_blank"/);
+    assert.match(atributos, /rel="noopener noreferrer"/);
+  }
+  assert.ok(html.indexOf('<footer class="rodape">') > html.lastIndexOf("</main>"), "rodapé fora do conteúdo exportado");
+});

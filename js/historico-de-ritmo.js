@@ -8,7 +8,8 @@ const formatadorDaDataDaCorrida = new Intl.DateTimeFormat("pt-BR", {
 });
 
 export const ROTULO_SEU_RITMO = "Seu ritmo";
-export const ROTULO_SUA_META = "Sua meta";
+export const ROTULO_SUA_META = "Ritmo da meta";
+export const TEXTO_DO_CROSSOVER = "Aqui você já correu no ritmo da meta";
 
 export function ordenarCorridasPorData(corridasExtraidas) {
   return [...corridasExtraidas].sort((corridaA, corridaB) =>
@@ -382,7 +383,7 @@ export function criarConfiguracaoDoHistoricoDeRitmo(
           fonteDoTexto: visualizacaoDoDesignSystem.fonteCorpo,
           raioDoDestaque: visualizacaoDoDesignSystem.espaco2,
           tamanhoDaFonte: visualizacaoDoDesignSystem.espaco3,
-          texto: "Aqui você bateu sua meta",
+          texto: TEXTO_DO_CROSSOVER,
         },
         legend: {
           align: "end",

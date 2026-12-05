@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   ROTULO_SEU_RITMO,
   ROTULO_SUA_META,
+  TEXTO_DO_CROSSOVER,
   adicionarRitmoProjetadoAoHistorico,
   areaEntreRitmoEMetaPlugin,
   calcularPontoInterpoladoDoCrossover,
@@ -257,7 +258,8 @@ test("crossoverPlugin desenha a conquista no primeiro cruzamento", () => {
   assert.equal(yDoDestaque, 50);
   assert.equal(raio, 8);
   assert.notEqual(xDoDestaque, 100);
-  assert.equal(texto, "Aqui você bateu sua meta");
+  assert.equal(texto, TEXTO_DO_CROSSOVER);
+  assert.doesNotMatch(texto, /bateu/);
   assert.ok(Math.abs(xDoTexto - 128 / 3) < TOLERANCIA_DE_PIXEL);
   assert.equal(yDoTexto, 26);
 });

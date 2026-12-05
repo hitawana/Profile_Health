@@ -104,6 +104,10 @@ pytest
 - Paridade exata JS × Python verificada por casos compartilhados em `api/tests/paridade/casos.json`, executados no CI junto aos testes do front-end.
 - Leitura de `.xlsx` em Python com `openpyxl` em `read_only=True`, limite de 2 MB e proteções contra *zip bomb*, testada com o template real.
 
+## Decisões técnicas
+
+- Métrica de uso real com GoatCounter: contagem de visitas anônima, sem cookie e sem eventos com dados pessoais (nada do formulário, da planilha ou da foto é enviado). O script fica no fim do `index.html` e é carregado com `async`, sem atrasar a página.
+
 ## Versão dos módulos
 
 `index.html` carrega os módulos de `js/` com `?v=` (import map + script de entrada) para que nenhum cache entregue um arquivo antigo junto de outro novo. Ao alterar qualquer arquivo em `js/`, troque o valor de `?v=` em todo o `index.html`; `node --test` falha se houver divergência.

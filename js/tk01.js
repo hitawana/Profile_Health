@@ -136,7 +136,6 @@ const ritmoProjetado = document.querySelector("#ritmo-projetado");
 const distanciaMediaHistorica = document.querySelector(
   "#distancia-media-historica",
 );
-const distanciaDaMeta = document.querySelector("#distancia-da-meta");
 const baseDoTempoEstimado = document.querySelector("#base-do-tempo-estimado");
 const margemDeTolerancia = document.querySelector(
   "#margem-de-tolerancia",
@@ -1161,9 +1160,6 @@ function preencherPainelAnalitico(
   );
   distanciaMediaHistorica.textContent = formatarDistancia(
     estimativa.distanciaMediaHistoricaKm,
-  );
-  distanciaDaMeta.textContent = formatarDistancia(
-    estimativa.distanciaDaMetaKm,
   );
   margemDeTolerancia.textContent = `±${formatadorDePercentual.format(
     estimativa.margemDeTolerancia,

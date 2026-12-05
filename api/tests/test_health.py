@@ -26,6 +26,19 @@ def test_documentacao_descreve_o_upload_binario_do_xlsx(cliente):
     assert "application/octet-stream" in tipos
 
 
+def test_data_atual_segue_o_fuso_de_sao_paulo():
+    from datetime import date, datetime, timezone
+
+    from analytics.configuracao import FUSO_HORARIO, data_no_fuso, obter_data_atual
+
+    assert str(FUSO_HORARIO) == "America/Sao_Paulo"
+    # 22h30 em Brasília (01h30 UTC do dia seguinte) ainda é o mesmo dia.
+    assert data_no_fuso(datetime(2026, 12, 6, 1, 30, tzinfo=timezone.utc)) == date(2026, 12, 5)
+    # A partir da meia-noite em Brasília (03h00 UTC), já é o dia seguinte.
+    assert data_no_fuso(datetime(2026, 12, 6, 3, 0, tzinfo=timezone.utc)) == date(2026, 12, 6)
+    assert obter_data_atual() == datetime.now(FUSO_HORARIO).date()
+
+
 def test_rota_inexistente_responde_em_portugues(cliente):
     resposta = cliente.get("/nao-existe")
 

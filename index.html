@@ -203,7 +203,7 @@
             </div>
 
             <div class="grupo-de-campo foto-de-perfil">
-              <label for="foto-de-perfil">Foto de perfil</label>
+              <label for="foto-de-perfil">Foto de perfil (opcional)</label>
               <div class="foto-de-perfil__conteudo">
                 <div
                   class="preview-foto"
@@ -236,7 +236,6 @@
                     name="fotoDePerfil"
                     type="file"
                     accept="image/*"
-                    required
                     aria-describedby="ajuda-foto-de-perfil erro-foto-de-perfil"
                   >
                 </div>
@@ -664,6 +663,12 @@
               id="foto-do-painel"
               alt=""
             >
+            <span
+              class="perfil-do-painel__foto perfil-do-painel__iniciais"
+              id="iniciais-do-painel"
+              aria-hidden="true"
+              hidden
+            ></span>
             <div class="perfil-do-painel__informacoes">
               <p class="perfil-do-painel__identificacao">Atleta amador</p>
               <h1 id="titulo-do-painel">Perfil de análise</h1>

@@ -36,8 +36,10 @@ import {
 import { formatarRitmoPace } from "./ritmo-pace.js";
 import {
   validarFotoDePerfil,
+  validarFotoDePerfilOpcional,
   validarPlanilhaDeTempos,
 } from "./validacao-de-arquivos.js";
+import { obterIniciaisDoAtleta } from "./iniciais-do-atleta.js";
 import {
   SELETOR_DA_FICHA_DE_ANALISE_EXPORTAVEL,
   validarFichaDeAnaliseExportavel,
@@ -126,6 +128,7 @@ const toast = document.querySelector("#toast");
 const mensagemToast = document.querySelector("#mensagem-toast");
 const modalProcessando = document.querySelector("#modal-processando");
 const fotoDoPainel = document.querySelector("#foto-do-painel");
+const iniciaisDoPainel = document.querySelector("#iniciais-do-painel");
 const tituloDoPainel = document.querySelector("#titulo-do-painel");
 const resumoDoPainel = document.querySelector("#resumo-do-painel");
 const ritmoProjetado = document.querySelector("#ritmo-projetado");
@@ -1135,8 +1138,18 @@ function preencherPainelAnalitico(
     estimativa,
   );
 
-  fotoDoPainel.src = enderecoDaPreviewDaFoto;
-  fotoDoPainel.alt = `Foto de perfil de ${nomeOuApelido.value.trim()}`;
+  if (enderecoDaPreviewDaFoto) {
+    fotoDoPainel.src = enderecoDaPreviewDaFoto;
+    fotoDoPainel.alt = `Foto de perfil de ${nomeOuApelido.value.trim()}`;
+    fotoDoPainel.hidden = false;
+    iniciaisDoPainel.hidden = true;
+  } else {
+    fotoDoPainel.removeAttribute("src");
+    fotoDoPainel.alt = "";
+    fotoDoPainel.hidden = true;
+    iniciaisDoPainel.textContent = obterIniciaisDoAtleta(nomeOuApelido.value);
+    iniciaisDoPainel.hidden = false;
+  }
   tituloDoPainel.textContent = nomeOuApelido.value.trim();
   resumoDoPainel.textContent = `${quantidadeDeCorridas} ${
     quantidadeDeCorridas === 1 ? "corrida analisada" : "corridas analisadas"
@@ -1292,7 +1305,7 @@ function fecharModalDeProcessamento() {
 
 function validarFormulario() {
   const erroDoNome = validarNomeOuApelido();
-  const erroDaFoto = validarFotoDePerfil(fotoDePerfil.files[0]);
+  const erroDaFoto = validarFotoDePerfilOpcional(fotoDePerfil.files[0]);
   const manualAtivo = fonteDeDadosSelecionada() === "preenchimento-manual";
   const validacaoManual = manualAtivo
     ? validarPreenchimentoManual()
@@ -1362,7 +1375,7 @@ camposDaPlanilha.addEventListener("input", (evento) => {
 
 fotoDePerfil.addEventListener("change", () => {
   const arquivo = fotoDePerfil.files[0];
-  const erro = validarFotoDePerfil(arquivo);
+  const erro = validarFotoDePerfilOpcional(arquivo);
 
   definirErro(fotoDePerfil, erroFoto, erro);
   atualizarPreviewDaFoto(arquivo);

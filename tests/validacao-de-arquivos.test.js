@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   LIMITE_DE_ARQUIVO_EM_BYTES,
   validarFotoDePerfil,
+  validarFotoDePerfilOpcional,
   validarPlanilhaDeTempos,
 } from "../js/validacao-de-arquivos.js";
 
@@ -84,3 +85,20 @@ test("rejeita planilha ausente, vazia, acima do limite ou fora de .xlsx", () => 
   );
 });
 
+
+test("aceita ausência da foto de perfil opcional, mas valida o arquivo escolhido", () => {
+  assert.equal(validarFotoDePerfilOpcional(), "");
+  assert.equal(validarFotoDePerfilOpcional(undefined), "");
+  assert.equal(
+    validarFotoDePerfilOpcional(
+      criarArquivo({ nome: "perfil.png", tipo: "image/png" }),
+    ),
+    "",
+  );
+  assert.match(
+    validarFotoDePerfilOpcional(
+      criarArquivo({ nome: "perfil.txt", tipo: "text/plain" }),
+    ),
+    /imagem/,
+  );
+});

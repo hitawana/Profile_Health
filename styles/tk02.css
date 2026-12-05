@@ -166,6 +166,16 @@
   object-position: center;
 }
 
+.perfil-do-painel__iniciais {
+  display: grid;
+  place-items: center;
+  background: var(--cor-accent-soft);
+  color: var(--cor-accent);
+  font-family: var(--fonte-titulo);
+  font-size: var(--espaco-7);
+  line-height: 1;
+}
+
 .perfil-do-painel__informacoes {
   min-width: 0;
 }

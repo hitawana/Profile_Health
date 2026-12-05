@@ -30,6 +30,14 @@ export function validarFotoDePerfil(arquivo) {
   return "";
 }
 
+/**
+ * A foto é opcional: sem arquivo não há erro, e a Ficha usa as iniciais.
+ * Quando um arquivo é escolhido, valem as mesmas regras da foto de perfil.
+ */
+export function validarFotoDePerfilOpcional(arquivo) {
+  return arquivo ? validarFotoDePerfil(arquivo) : "";
+}
+
 export function validarPlanilhaDeTempos(arquivo) {
   const erroBasico = validarPresencaETamanho(arquivo, "planilha de tempos");
 

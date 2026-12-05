@@ -21,6 +21,7 @@ import {
   calcularRitmoProjetado,
 } from "./estimativa-de-ritmo.js";
 import {
+  apresentarBaseDoTempoEstimado,
   apresentarFormulaDaEstimativa,
   apresentarGatilhoDaEstimativa,
 } from "./apresentacao-da-estimativa.js";
@@ -136,6 +137,7 @@ const distanciaMediaHistorica = document.querySelector(
   "#distancia-media-historica",
 );
 const distanciaDaMeta = document.querySelector("#distancia-da-meta");
+const baseDoTempoEstimado = document.querySelector("#base-do-tempo-estimado");
 const margemDeTolerancia = document.querySelector(
   "#margem-de-tolerancia",
 );
@@ -1174,6 +1176,9 @@ function preencherPainelAnalitico(
     apresentacaoDaFormula.detalheTecnico;
   tempoTotalEstimado.textContent = formatarTempoTotal(
     estimativa.tempoTotalEstimadoEmSegundos,
+  );
+  baseDoTempoEstimado.textContent = apresentarBaseDoTempoEstimado(
+    estimativa.formulaAplicada,
   );
   fichaMetaNomeDaCorrida.textContent =
     metaDaProximaCorrida.nomeDaCorrida || "—";

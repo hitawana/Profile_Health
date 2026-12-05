@@ -128,3 +128,21 @@ export function apresentarFormulaDaEstimativa(
     contextoDaEstimativa,
   );
 }
+
+const BASES_DO_TEMPO_ESTIMADO = new Map([
+  [
+    FORMULA_DE_EVOLUCAO_RECENTE,
+    "Seu ritmo recente, com mais peso nas últimas corridas",
+  ],
+  [
+    FORMULA_DE_PROJECAO_COM_FADIGA,
+    "Sua média de tempo e distância, ajustada para a distância da Meta",
+  ],
+]);
+
+/**
+ * Explica de onde vem o tempo estimado conforme a fórmula realmente aplicada.
+ */
+export function apresentarBaseDoTempoEstimado(formulaAplicada) {
+  return BASES_DO_TEMPO_ESTIMADO.get(formulaAplicada) ?? "";
+}

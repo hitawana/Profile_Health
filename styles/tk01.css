@@ -7,10 +7,23 @@
 html {
   background: var(--cor-background);
   color: var(--cor-texto-primario);
+  /* Rolagem continua ativa (roda, toque, teclado), mas sem a barra padrão,
+     que ocupava ~15 px e fazia o layout pular entre as telas. */
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overflow-x: hidden;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background: var(--cor-background);
   color: var(--cor-texto-primario);
